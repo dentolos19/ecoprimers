@@ -40,7 +40,7 @@ class ImageValidationTests(unittest.TestCase):
         )
 
     def test_worker_backports_and_guards(self):
-        vendor = ROOT / "python_modules" / "PIL"
+        vendor = ROOT / "src" / "python_modules" / "PIL"
         if not (vendor / "GifImagePlugin.py").is_file():
             self.skipTest("Run just build to vendor the Python Worker packages")
         version = re.search(

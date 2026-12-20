@@ -7,9 +7,8 @@
       "type": "node-terminal",
       "command": "just start",
       "preLaunchTask": "Setup",
-      "postDebugTask": "Decompose",
       "serverReadyAction": {
-        "pattern": "on +(https?://.+)",
+        "pattern": "ready at +(https?://\\S+)",
         "uriFormat": "%s",
         "action": "openExternally"
       }

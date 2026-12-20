@@ -4,33 +4,26 @@ set dotenv-override
 
 environment := ""
 dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
+stage := if environment == "" { "production" } else { environment }
+client := "src/client/base.ts src/client/chat.ts src/client/dashboard.ts src/client/messages.ts src/client/transaction-dashboard.ts src/client/utils.ts"
 
-setup: install compose
-    just environment={{ quote(environment) }} migrate
+setup: install build
 
 install:
     bun install --frozen-lockfile
     uv sync --frozen
 
-start: compose
+start: build
     #!/usr/bin/env bash
     set -euo pipefail
-    bun run build:client
-    bun run build:client --watch &
+    bun build {{ client }} --outdir public/static/js --target browser --format esm --watch &
     watcher_pid=$!
     trap 'kill "$watcher_pid" 2>/dev/null || true; wait "$watcher_pid" 2>/dev/null || true' EXIT
-    uv run --env-file {{ quote(dotenv_file) }} flask --app src/main.py run --host localhost --port 3000 --debug
-
-compose:
-    if [ "${CI:-false}" != "true" ]; then docker compose up --detach --wait; fi
-
-decompose:
-    if [ "${CI:-false}" != "true" ]; then docker compose down; fi
+    bun x alchemy dev
 
 build:
-    bun run build:client
-    uv run pywrangler sync
-    uv run python scripts/patch_pillow.py
+    bun build {{ client }} --outdir public/static/js --target browser --format esm
+    uv run python scripts/vendor.py
 
 check:
     bun lint --fix && bun fmt && bun check --no-script
@@ -39,15 +32,34 @@ check:
 test:
     PYTHONPATH=src uv run python -m unittest discover -s tests
 
-migrate revision="head": compose
-    uv run alembic upgrade {{ revision }}
+secure:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    status=0
+    docker run --rm \
+        --volume "$(git rev-parse --path-format=absolute --git-common-dir):/repo/.git:ro" \
+        --volume "$PWD/.gitleaksignore:/repo/.gitleaksignore:ro" \
+        --volume "$PWD/.gitleaks.toml:/repo/.gitleaks.toml:ro" \
+        ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --log-opts "--full-history $(git rev-parse HEAD)" \
+        --config /repo/.gitleaks.toml --gitleaks-ignore-path /repo --no-banner --redact --verbose || status=1
+    bun audit --prod --audit-level=high || status=1
+    uvx zizmor@1.33.1 --min-severity high .github || status=1
+    uvx semgrep@1.189.0 scan --metrics off --error --quiet \
+        --config p/typescript --config p/python --config p/security-audit --config p/owasp-top-ten \
+        --exclude .github || status=1
+    exit "$status"
 
-seed: compose
-    uv run --env-file {{ quote(dotenv_file) }} python src/seed.py
+plan *args: build
+    bun x alchemy plan --stage {{ quote(stage) }} {{ args }}
 
-deploy: install build
+deploy *args: install build
+    bun x alchemy deploy --stage {{ quote(stage) }} {{ args }}
+
+destroy *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    test -f {{ quote(dotenv_file) }}
-    CI=true just environment={{ quote(environment) }} migrate
-    bun wrangler deploy --secrets-file {{ quote(dotenv_file) }}
+    if [ -z {{ quote(environment) }} ]; then
+        echo "Name the environment to destroy, such as: just environment=production destroy" >&2
+        exit 1
+    fi
+    bun x alchemy destroy --stage {{ quote(stage) }} {{ args }}

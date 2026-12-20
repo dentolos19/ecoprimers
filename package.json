@@ -2,17 +2,19 @@
   "name": "ecoprimers",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build:client": "bun build src/client/base.ts src/client/chat.ts src/client/dashboard.ts src/client/messages.ts src/client/transaction-dashboard.ts src/client/utils.ts --outdir public/static/js --target browser --format esm"
-  },
   "dependencies": {
     "dompurify": "^3.5.0",
     "marked": "^18.3.0"
   },
   "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/infisical": "2.0.0-beta.88",
+    "@effect/platform-bun": "~4.2.0",
+    "@effect/platform-node": "~4.2.0",
     "@types/bootstrap": "^5.2.11",
     "@types/bun": "^1.4.5",
+    "alchemy": "2.0.0-beta.88",
     "chart.js": "4.4.7",
-    "wrangler": "^4.169.0"
+    "effect": "~4.2.0"
   }
 }

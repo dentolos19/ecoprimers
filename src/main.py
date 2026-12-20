@@ -2,7 +2,7 @@ import os
 
 from flask import Flask
 
-from lib import ai, database, google, storage
+from lib import ai, database, files, google, storage
 
 # Load environment variables outside the Workers runtime
 from utils import load_environment
@@ -10,7 +10,9 @@ from utils import load_environment
 load_environment()
 
 # Initialize Flask app
-app = Flask(__name__, static_folder=None, template_folder="templates")
+app = Flask(
+    __name__, static_folder=None, template_folder=str(files.root() / "templates")
+)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
 
 

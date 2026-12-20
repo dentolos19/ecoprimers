@@ -234,4 +234,4 @@ def patch_pillow(package: Path) -> None:
 
 
 if __name__ == "__main__":
-    patch_pillow(ROOT / "python_modules" / "PIL")
+    patch_pillow(ROOT / "src" / "python_modules" / "PIL")

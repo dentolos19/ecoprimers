@@ -1,6 +1,6 @@
-from pathlib import Path
+from lib import files
 
-directory = Path(__file__).resolve().parent.parent / "prompts"
+directory = files.root() / "prompts"
 
 
 def load(name: str) -> str:

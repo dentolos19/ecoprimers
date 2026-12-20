@@ -1,11 +1,11 @@
 *.egg-info/
 .DS_Store
+.alchemy/
 .env*
 .playwright-cli/
 .pytest_cache/
 .ruff_cache/
 .tmp/
-.venv-workers/
 .venv/
 .wrangler/
 Desktop.ini
@@ -15,7 +15,6 @@ build/
 dist/
 node_modules/
 public/static/js/
-pylock.toml
 python_modules/
 
 !.env*.template
