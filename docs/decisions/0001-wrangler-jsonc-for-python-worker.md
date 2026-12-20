@@ -1,6 +1,6 @@
 # 0001. Wrangler JSONC for Python Worker
 
-- Status: Accepted
+- Status: Superseded by 0003
 - Date: 2026-11-01
 
 ## Context

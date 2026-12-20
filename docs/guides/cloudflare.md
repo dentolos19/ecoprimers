@@ -1,18 +1,39 @@
 # Cloudflare Development
 
+This guide covers how the Python Worker is built, run locally, and stored. Deployment is in the [Deployment guide](deployment.md).
+
 ## Tooling
 
 Use `just install` to install Bun and Python dependencies. `just check` uses Bun's built-in linter, formatter, and type checker, followed by Ruff and ty. Formatter options live in `bunfig.toml`; Jinja templates retain their required exclusion. The line-width guide remains in `.editorconfig`.
 
-The Python Worker keeps Wrangler and `wrangler.jsonc` (see [0001](../decisions/0001-wrangler-jsonc-for-python-worker.md)). `just build` vendors the Python dependencies for the Workers runtime and applies the Pillow backports (see [0002](../decisions/0002-pillow-upload-parser-backports.md)). Always build through `just build` or `just deploy`; calling Wrangler directly bypasses the vendoring safeguards.
+[Alchemy](https://alchemy.run) declares the Worker, D1 database, R2 bucket, and Durable Object in [`alchemy.run.ts`](../../alchemy.run.ts). Always build through `just build`, `just start`, `just plan`, or `just deploy`; calling Alchemy directly skips the vendoring and Pillow safeguards.
 
-## Deployment
+## Python Worker
 
-`just deploy` installs dependencies, prepares Python packages, applies database migrations, then uploads the Worker and the selected environment file's secrets in one Wrangler deployment. A failed migration stops the upload.
+`just build` bundles the client scripts into `public/static/js` and runs [`scripts/vendor.py`](../../scripts/vendor.py), which resolves `pyproject.toml` against the Pyodide wheel index into `src/python_modules` and applies the Pillow backports. Alchemy uploads that folder as-is, together with the `.py` files under `src/` (see [0003](../decisions/0003-alchemy-and-infisical.md)).
 
-Use `just environment=production deploy` for `.env.production`, or omit `environment` for `.env`. The selected file also supplies local commands and migrations and takes precedence over inherited environment variables. Keep Cloudflare account and API credentials in the process environment, outside these application files. Each key in the selected file is uploaded as a Worker secret.
+- Alchemy uploads only Python files, so `vendor.py` links `src/templates` and `src/prompts` into the vendored `ecoprimers_files` package, and [`lib/files.py`](../../src/lib/files.py) finds them there.
+- The compatibility date in `alchemy.run.ts` selects Python 3.14, and `vendor.py` targets the same interpreter and index. Change them together.
+- Vendoring runs again when `pyproject.toml` or the vendoring scripts change. Pass `--force` to `scripts/vendor.py` to redo it.
+- Pyodide's `hashlib` lacks `pbkdf2_hmac`, which Werkzeug's password hashing needs, so [`lib/compat.py`](../../src/lib/compat.py) fills it in with PyCryptodome when the Worker starts.
 
-GitHub Actions creates `.env` from the Production environment's existing app secrets and variables with `SpicyPizza/create-envfile@v2.0`, then runs `just deploy`, which migrates before deployment. The Worker name, custom domain, Hyperdrive binding, and SQLite Durable Object remain unchanged. The deployment migration uses `CI=true` to skip local Compose startup even when deploying from a developer machine; it uses the selected database URL.
+## Local Development
+
+`just start` runs `alchemy dev` for the `dev_<user>` stage with the client bundle in watch mode. The Worker, D1, R2, and the `Room` Durable Object all run on this machine in workerd, and the stage's state stays in `.alchemy/`. Nothing is created in Cloudflare.
+
+- Secrets come from `.env` when it exists, otherwise from Infisical's `dev` environment.
+- The local D1 database applies the migrations in `migrations/` and imports [`scripts/seed.sql`](../../scripts/seed.sql) when `just start` begins. Local data persists between runs; delete `.alchemy/` to start over.
+- Restart `just start` after changing Python dependencies or when an edit does not reload.
+
+## Database
+
+The app keeps SQLAlchemy models in [`lib/models.py`](../../src/lib/models.py) and talks to D1 through a small DB-API driver and `sqlite+d1` dialect in [`lib/d1.py`](../../src/lib/d1.py) (see [0004](../decisions/0004-d1-and-r2.md)).
+
+- Follow the SQLite conventions: lowercase text UUIDs, ISO 8601 UTC timestamps with milliseconds, booleans as `0` and `1`, and JSON stored as text.
+- D1 has no interactive transactions or row locks. Reads run immediately, while writes wait until `session.commit()` and run as one atomic batch. A read in the same session does not see uncommitted writes, so commit before reading them back.
+- Write balance changes as SQL expressions, such as `User.points - price`, so they apply to the current value. When a write depends on a condition, add `guard(session, condition, **parameters)` from [`lib/database.py`](../../src/lib/database.py) before it; a false condition aborts the whole batch.
+- Change the schema by adding a numbered SQL file to `migrations/`. Alchemy applies pending files on the next `just start` or `just deploy` and refuses edited ones, so never change an applied file. `tests/test_migrations.py` fails until the migrations match the models.
+- Tests run against in-memory SQLite and a fake D1 binding, so they need no services.
 
 ## Pillow Backports
 
@@ -27,6 +48,6 @@ The backports check the exact version and each file's source hash, are safe to r
 
 ## Image Uploads
 
-Image uploads accept PNG, JPEG, and GIF contents. Restricting the detected format also prevents EPS files renamed with an allowed extension from reaching the vulnerable EPS parser in Pillow 12.2 ([GHSA-pg7v-jwj7-p798](https://github.com/advisories/GHSA-pg7v-jwj7-p798)).
+Uploads are stored in the R2 bucket bound as `BUCKET`, keyed by a UUID and served from `/assets/<id>` by [`lib/storage.py`](../../src/lib/storage.py). Image uploads accept PNG, JPEG, and GIF contents. Restricting the detected format also prevents EPS files renamed with an allowed extension from reaching the vulnerable EPS parser in Pillow 12.2 ([GHSA-pg7v-jwj7-p798](https://github.com/advisories/GHSA-pg7v-jwj7-p798)).
 
 The backports do not include all security fixes in Pillow 13. The current upload validator opens and verifies images; it does not decode pixels, seek animation frames, transform, or encode images. Do not add those operations to the Worker without reassessing the older wheel. Review the [release notes](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html) when changing image handling or when a compatible Worker wheel becomes available.

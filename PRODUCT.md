@@ -28,7 +28,7 @@ Eco Primers encourages sustainable, eco-friendly habits by rewarding people for 
 
 - Routes are defined in [`src/routes.py`](src/routes.py) and [`src/routing/`](src/routing/), and data models in [`src/lib/models.py`](src/lib/models.py).
 - AI features use OpenRouter with the prompts in [`src/prompts/`](src/prompts/).
-- Uploaded images are stored in S3-compatible object storage and limited to PNG, JPEG, and GIF.
+- Uploaded images are stored in Cloudflare R2 and limited to PNG, JPEG, and GIF.
 
 ### Out of Scope
 
