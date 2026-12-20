@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from flask import session
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from lib.database import sqlite_engine
 from lib.models import Base, Message, User
 from main import app
 from routing.messaging import delete_message, restore_message
@@ -14,7 +14,7 @@ from routing.messaging_api import api_messages
 
 class MessageAccessTests(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://")
+        self.engine = sqlite_engine()
         Base.metadata.create_all(
             self.engine,
             tables=[Base.metadata.tables[name] for name in ("users", "messages")],

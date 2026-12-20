@@ -5,10 +5,8 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
   "authlib",
   "flask",
-  "minio>=7.2,<8",
   "newsapi-python",
   "openai",
-  "pg8000",
   "pillow",
   "pycryptodome",
   "python-dotenv",
@@ -19,4 +17,4 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["alembic", "boto3>=1.43.97", "psycopg[binary]", "ruff", "ty", "workers-py", "workers-runtime-sdk"]
+dev = ["alembic", "pyodide-py", "ruff", "ty", "workers-runtime-sdk"]

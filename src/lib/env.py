@@ -5,10 +5,6 @@ from flask import request
 
 # Environment variables mirrored from the Worker bindings into os.environ.
 VARIABLES = (
-    "AWS_ACCESS_KEY_ID",
-    "AWS_ENDPOINT_URL_S3",
-    "AWS_REGION",
-    "AWS_SECRET_ACCESS_KEY",
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "NEWS_API_KEY",

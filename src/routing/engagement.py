@@ -9,7 +9,7 @@ from requests.exceptions import RequestException
 from sqlalchemy.exc import SQLAlchemyError
 
 from lib import ai, env, storage
-from lib.database import sql
+from lib.database import guard, sql
 from lib.enums import TransactionType
 from lib.models import Product, Task, Transaction, User
 from lib.prompts import load
@@ -84,14 +84,12 @@ def tasks_verify(id):
             task_name = task.name
 
             try:
-                updated = (
-                    sql.session.query(User)
-                    .filter_by(id=user_id)
-                    .update({User.points: User.points + task_points})
-                )
-                if not updated:
+                user = sql.session.query(User).filter_by(id=user_id).first()
+                if user is None:
                     flash("User not found!", "danger")
                     return redirect(url_for("tasks_verify", id=id))
+                # Increments in SQL, so a concurrent change to the balance is kept.
+                user.points = User.points + task_points
                 sql.session.add(
                     Transaction(
                         user_id=user_id,
@@ -212,13 +210,8 @@ def redeem_reward(product_id):
         return redirect(url_for("rewards"))
 
     try:
-        user = sql.session.query(User).filter_by(id=user_id).with_for_update().first()
-        product = (
-            sql.session.query(Product)
-            .filter_by(id=product_id)
-            .with_for_update()
-            .first()
-        )
+        user = sql.session.query(User).filter_by(id=user_id).first()
+        product = sql.session.query(Product).filter_by(id=product_id).first()
 
         if not product:
             flash("Reward not found!", "danger")
@@ -229,18 +222,30 @@ def redeem_reward(product_id):
         elif not user or user.points < product.points:
             flash("You do not have enough points to claim this reward!", "danger")
         else:
-            product.stock -= 1
-            user.points -= product.points
+            name, price = product.name, product.points
+            # D1 has no row locks, so the commit first checks that the stock, price, and balance still allow the
+            # redemption, and applies nothing otherwise.
+            guard(
+                sql.session,
+                "(SELECT stock FROM products WHERE id = :product) > 0"
+                " AND (SELECT points FROM products WHERE id = :product) = :price"
+                " AND (SELECT points FROM users WHERE id = :user) >= :price",
+                product=product_id,
+                price=price,
+                user=user_id,
+            )
+            product.stock = Product.stock - 1
+            user.points = User.points - price
             sql.session.add(
                 Transaction(
                     user_id=user_id,
                     type=TransactionType.REDEMPTION,
-                    amount=product.points,
-                    description=f"Points deducted by redeeming reward {product.name}.",
+                    amount=price,
+                    description=f"Points deducted by redeeming reward {name}.",
                 )
             )
             sql.session.commit()
-            flash(f"Reward '{product.name}' claimed successfully!", "success")
+            flash(f"Reward '{name}' claimed successfully!", "success")
     except SQLAlchemyError as e:
         sql.session.rollback()
         flash(f"An error occurred: {e!s}", "danger")

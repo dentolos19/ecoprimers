@@ -1,8 +1,8 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, func
+from sqlalchemy import Enum, ForeignKey, String, TypeDecorator
 from sqlalchemy.orm import (
     DeclarativeBase,
     Mapped,
@@ -19,17 +19,41 @@ class UserRole(str, enum.Enum):
     ADMIN = "admin"
 
 
+class Timestamp(TypeDecorator):
+    """Stores UTC timestamps as ISO 8601 text with milliseconds, such as `2026-12-20T10:27:21.000Z`."""
+
+    impl = String
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect) -> str | None:
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        text = value.astimezone(UTC).isoformat(timespec="milliseconds")
+        return text.replace("+00:00", "Z")
+
+    def process_result_value(self, value: str | None, dialect) -> datetime | None:
+        return None if value is None else datetime.fromisoformat(value)
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
 class Base(DeclarativeBase):
     @declared_attr.directive
     def __table_args__(cls) -> dict[str, bool]:
+        # D1 writes run in a batch at commit, so nothing reads generated values back.
         return {"implicit_returning": False}
 
     id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid.uuid4()))
+    created_at: Mapped[datetime] = mapped_column(Timestamp, default=now)
+    # A new row starts with `updated_at` equal to `created_at`, which SQLAlchemy fills first.
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=func.now(), onupdate=func.now()
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=func.now()
+        Timestamp,
+        default=lambda context: context.get_current_parameters()["created_at"],
+        onupdate=now,
     )
 
     def to_dict(self):

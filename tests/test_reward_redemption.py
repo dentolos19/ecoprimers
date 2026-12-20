@@ -4,10 +4,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from flask import session
-from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from lib.database import sqlite_engine
 from lib.models import Base, Product, Task, Transaction, User
 from main import app
 from routing.engagement import redeem_reward, tasks_verify
@@ -15,7 +15,7 @@ from routing.engagement import redeem_reward, tasks_verify
 
 class RewardRedemptionTests(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://")
+        self.engine = sqlite_engine()
         Base.metadata.create_all(
             self.engine,
             tables=[

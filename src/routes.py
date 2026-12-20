@@ -2,12 +2,11 @@ import os
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask import flash, redirect, render_template, request, session, url_for
 from newsapi.newsapi_exception import NewsAPIException
 from requests.exceptions import RequestException
 from sqlalchemy.exc import SQLAlchemyError
 
-from lib import database
 from lib.database import sql
 from lib.models import Event, EventAttendee, User
 from main import app
@@ -16,7 +15,6 @@ from utils import (
     check_logged_in,
     get_weather_data,
     redirect_back,
-    require_admin,
     require_login,
 )
 
@@ -55,16 +53,6 @@ def error_notfound(error: Exception):
 @app.errorhandler(Exception)
 def error_exception(error: Exception):
     return render_template("error.html", error=error)
-
-
-@app.route("/error/reset", methods=["POST"])
-@require_admin
-def error_reset():
-    if not app.debug:
-        abort(404)
-    database.reset()
-    flash("Database reset successfully!", "success")
-    return redirect("/")
 
 
 @app.route("/functions/darkmode")

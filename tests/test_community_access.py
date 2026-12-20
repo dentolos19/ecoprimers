@@ -3,9 +3,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from flask import session
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from lib.database import sqlite_engine
 from lib.models import Base, Post, User
 from main import app
 from routing.community import community_delete, community_edit
@@ -13,7 +13,7 @@ from routing.community import community_delete, community_edit
 
 class CommunityAccessTests(unittest.TestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://")
+        self.engine = sqlite_engine()
         tables = [
             Base.metadata.tables[name]
             for name in ("users", "posts", "post_comments", "post_likes", "post_save")
