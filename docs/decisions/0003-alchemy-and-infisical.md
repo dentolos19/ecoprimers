@@ -29,8 +29,8 @@ Application secrets live in the `ecoprimers` Infisical project, `prod` for produ
 - `just start` runs the real Worker locally in workerd, with D1, R2, and the Durable Object, instead of the Flask development server and Docker services.
 - Vendoring resolves the newest matching Pyodide wheels whenever `pyproject.toml` or the vendoring scripts change, as `pywrangler sync` did.
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
-- The cutover deployed `ecoprimers-app` on `workers.dev` first, then moved the custom domain to it with the Workers domains API and `override_existing_origin`, with no failed requests. The old `ecoprimers` Worker, with its `Room` Durable Objects, which held no data, was then deleted, so a rollback redeploys the last Wrangler release.
-- The app secrets in the GitHub `Production` environment are unused since the cutover in the [migration plan](../plans/2026-12-20-alchemy-d1-r2-migration.md).
+- The cutover deployed `ecoprimers-app` on `workers.dev` first, then moved the custom domain to it with the Workers domains API and `override_existing_origin`, with no failed requests. The old `ecoprimers` Worker, with its `Room` Durable Objects, which held no data, was then deleted, and Neon retired the same day, so there is no rollback to the Wrangler release.
+- The app secrets in the GitHub `Production` environment became unused at the cutover and were removed.
 
 ### References
 
