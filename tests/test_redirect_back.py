@@ -1,7 +1,7 @@
 import unittest
 
 from main import app
-from utils import redirect_back
+from utils import is_web_url, redirect_back
 
 
 class RedirectBackTests(unittest.TestCase):
@@ -20,6 +20,24 @@ class RedirectBackTests(unittest.TestCase):
                 app.test_request_context("/", headers=headers),
             ):
                 self.assertEqual(redirect_back("/home").headers["Location"], expected)
+
+
+class WebUrlTests(unittest.TestCase):
+    def test_only_accepts_absolute_web_links(self):
+        cases = [
+            ("https://www.bbc.com/news/article", True),
+            ("HTTP://example.test/path", True),
+            ("javascript:alert(1)", False),
+            (" JavaScript:alert(1)", False),
+            ("data:text/html,<script>alert(1)</script>", False),
+            ("//attacker.example", False),
+            ("/relative", False),
+            ("http://[invalid", False),
+            (None, False),
+        ]
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(is_web_url(url), expected)
 
 
 if __name__ == "__main__":

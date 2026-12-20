@@ -30,6 +30,17 @@ def redirect_back(fallback: str):
     )
 
 
+def is_web_url(url: object) -> bool:
+    """Checks that a URL from outside the app is an absolute HTTP or HTTPS link, never a `javascript:` URI."""
+    if not isinstance(url, str):
+        return False
+    try:
+        target = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return target.scheme.lower() in {"http", "https"} and bool(target.netloc)
+
+
 def load_environment():
     from dotenv import load_dotenv
 
@@ -118,7 +129,7 @@ def require_admin(func):
 
 def get_weather_data(location):
     api_key = os.environ.get("OPENWEATHER_API_KEY")
-    base_url = "http://api.openweathermap.org/data/2.5/weather"
+    base_url = "https://api.openweathermap.org/data/2.5/weather"
 
     params = {
         "q": location,

@@ -3,13 +3,11 @@
 from typing import Any
 
 from flask import Flask, g, request
-from sqlalchemy import Engine, create_engine, event, text
+from sqlalchemy import ColumnElement, Engine, case, create_engine, event, func, select
 from sqlalchemy.dialects import registry
 from sqlalchemy.orm import Session
 
 registry.register("sqlite.d1", "lib.d1", "D1Dialect")
-
-GUARD = "SELECT json(CASE WHEN {condition} THEN '1' ELSE 'guard failed' END)"
 
 
 class Database:
@@ -45,15 +43,18 @@ def sqlite_engine(url: str = "sqlite://") -> Engine:
     return engine
 
 
-def guard(session: Session, condition: str, **parameters: Any) -> None:
+def guard(session: Session, condition: ColumnElement[bool]) -> None:
     """Fails the commit unless `condition` holds when the session's writes are applied.
 
+    The statement selects `json('guard failed')` when the condition is false, which SQLite rejects as malformed JSON.
     On D1 the check runs first in the commit's batch, so it sees the same rows as the writes after it. On SQLite it
     runs at once, inside the open transaction.
     """
-    session.execute(
-        text(GUARD.format(condition=condition)),
-        parameters,
+    # Core execution, unlike `Session.execute`, neither autoflushes nor expects the rows a deferred statement lacks.
+    if session.autoflush:
+        session.flush()
+    session.connection().execute(
+        select(func.json(case((condition, "1"), else_="guard failed"))),
         execution_options={"batch": True},
     )
 

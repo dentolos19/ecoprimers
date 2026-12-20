@@ -126,6 +126,16 @@ class RewardRedemptionTests(unittest.TestCase):
             session["user_id"] = "alice"
             self.assertEqual(tasks_verify("task"), "status")
 
+    def test_rejected_upload_redirects_to_a_local_path(self):
+        with app.test_request_context(
+            "/engagement/tasks/task?next=https://attacker.example",
+            base_url="http://attacker.example",
+            method="POST",
+        ):
+            session["user_id"] = "alice"
+            response = tasks_verify("task")
+        self.assertEqual(response.headers["Location"], "/engagement/tasks/task")
+
     def test_task_credit_and_transaction_commit_together(self):
         self.verify_task()
         self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 120)

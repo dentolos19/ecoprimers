@@ -71,7 +71,10 @@ def login():
 
 @app.route("/login/google")
 def login_google():
-    redirect = url_for("login_authorize", _external=True)
+    # Google needs an absolute callback URL.
+    redirect = url_for(  # nosemgrep: python.flask.security.audit.flask-url-for-external-true.flask-url-for-external-true
+        "login_authorize", _external=True
+    )
     return google.auth.authorize_redirect(redirect)
 
 

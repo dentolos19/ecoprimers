@@ -14,6 +14,7 @@ from utils import (
     check_admin_status,
     check_logged_in,
     get_weather_data,
+    is_web_url,
     redirect_back,
     require_login,
 )
@@ -82,7 +83,7 @@ def home():
             "scientificamerican.com,nature.com,sciencedaily.com,"
             "theconversation.com,sciencenews.org",
         )
-        articles = news["articles"]
+        articles = [item for item in news["articles"] if is_web_url(item.get("url"))]
     except (NewsAPIException, RequestException, KeyError) as e:
         print(f"Error fetching news: {e}")
 
@@ -179,7 +180,10 @@ def event_info():
 @app.route("/event/signup", methods=["GET", "POST"])
 @require_login
 def event_signup():
-    event_id = request.args.get("id")  # Get event ID from the query parameter
+    # The redirects pass the ID to url_for, which keeps it inside a same-site URL.
+    event_id = request.args.get(  # nosemgrep: python.flask.security.open-redirect.open-redirect
+        "id"
+    )
     user_id = session.get("user_id")  # Get the logged-in user's ID from the session
 
     # Fetch event details from the database
@@ -219,7 +223,10 @@ def event_signup():
 @app.route("/event/withdraw", methods=["POST"])
 @require_login
 def event_withdraw():
-    event_id = request.form.get("event_id")
+    # The redirects pass the ID to url_for, which keeps it inside a same-site URL.
+    event_id = request.form.get(  # nosemgrep: python.flask.security.open-redirect.open-redirect
+        "event_id"
+    )
     user_id = session.get("user_id")
 
     attendee = (

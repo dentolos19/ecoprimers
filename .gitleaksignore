@@ -1,1 +1,22 @@
 # Findings checked by hand and confirmed not to be secrets.
+
+# reCAPTCHA keys from February 2025. The app moved to Turnstile, and neither key is in Infisical.
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/routing/engagement.py:generic-api-key:68
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:135
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:215
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:248
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:281
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:314
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:347
+aab0459bccb431b8f869c5cf63674da8a4d82dcd:src/templates/rewards2.html:generic-api-key:380
+f044d0745800aa171a60a654c7affac946e6087e:src/templates/rewards.html:generic-api-key:58
+f790d7136e380089ae9190f52489b25817e2365d:src/templates/rewards2.html:generic-api-key:55
+
+# Stripe test-mode key from January 2025, removed with the donations backend. It never charged real money.
+ed4171b4bd6c70d0145d5914424e6413f619e89f:src/main.py:stripe-access-token:10
+
+# NewsAPI key from February 2025, now read from Infisical as `NEWS_API_KEY`. It is still public in this history, so it must be rotated, not just ignored.
+344d32356695cabb5835897778661fb50fadcc68:src/routes.py:generic-api-key:66
+5d758e317cbac2d48a67525f130acbffc04ae3fe:src/routing/engagement.py:generic-api-key:527
+96b2bb8e7dff5fa1446ceecf2298f4b668f496d0:src/routing/engagement.py:generic-api-key:530
+c8c8cf1fd1fb82902fc7e8691508e112e1abee5c:src/routing/engagement.py:generic-api-key:522

@@ -5,7 +5,7 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
 
-from sqlalchemy import create_engine, exc
+from sqlalchemy import create_engine, exc, literal, select
 from sqlalchemy.orm import Session
 
 from lib import d1
@@ -126,8 +126,7 @@ class D1Tests(unittest.TestCase):
     def test_failed_guard_applies_nothing(self):
         guard(
             self.session,
-            "(SELECT stock FROM products WHERE id = :product) > 1",
-            product="cup",
+            select(Product.stock).where(Product.id == "cup").scalar_subquery() > 1,
         )
         user = self.session.get(User, "alice")
         assert user is not None
@@ -140,8 +139,7 @@ class D1Tests(unittest.TestCase):
     def test_passing_guard_runs_first_in_the_batch(self):
         guard(
             self.session,
-            "(SELECT stock FROM products WHERE id = :product) > 0",
-            product="cup",
+            select(Product.stock).where(Product.id == "cup").scalar_subquery() > 0,
         )
         product = self.session.get(Product, "cup")
         assert product is not None
@@ -170,9 +168,9 @@ class GuardTests(unittest.TestCase):
 
         engine = sqlite_engine()
         with Session(engine) as session:
-            guard(session, ":value > 0", value=1)
+            guard(session, literal(1) > 0)
             with self.assertRaises(exc.OperationalError):
-                guard(session, ":value > 0", value=0)
+                guard(session, literal(0) > 0)
         engine.dispose()
 
     def test_returns_rows(self):

@@ -29,7 +29,7 @@
           <p class="card-text">{{ article.description[:150] }}...</p>
         </div>
         <div class="card-footer border-top-0 bg-transparent">
-          <a href="{{ article.url }}" class="btn btn-success btn-sm float-end" target="_blank">Read More</a>
+          <a href="{{ article.url }}" class="btn btn-success btn-sm float-end" target="_blank">Read More</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- the route keeps only HTTP and HTTPS links #}
         </div>
       </div>
     </div>

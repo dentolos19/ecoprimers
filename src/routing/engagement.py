@@ -6,6 +6,7 @@ from flask import flash, redirect, render_template, request, send_file, session,
 from newsapi.newsapi_exception import NewsAPIException
 from PIL import UnidentifiedImageError
 from requests.exceptions import RequestException
+from sqlalchemy import and_, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from lib import ai, env, storage
@@ -14,7 +15,7 @@ from lib.enums import TransactionType
 from lib.models import Product, Task, Transaction, User
 from lib.prompts import load
 from main import app
-from utils import require_login
+from utils import is_web_url, require_login
 
 
 def is_valid_image(file):
@@ -55,18 +56,18 @@ def tasks_verify(id):
         # Validate image file
         if not image:
             flash("No image provided.", "danger")
-            return redirect(request.url)
+            return redirect(request.path)
 
         if not storage.check_format(image, storage.image_extensions):
             flash(
                 "Invalid file type! Only images (PNG, JPG, JPEG, GIF) are allowed.",
                 "danger",
             )
-            return redirect(request.url)
+            return redirect(request.path)
 
         if not is_valid_image(image):
             flash("Invalid image file! Please upload a valid image.", "danger")
-            return redirect(request.url)
+            return redirect(request.path)
 
         # Get prompt
         prompt = load("verify").format(criteria=task.criteria)
@@ -227,12 +228,18 @@ def redeem_reward(product_id):
             # redemption, and applies nothing otherwise.
             guard(
                 sql.session,
-                "(SELECT stock FROM products WHERE id = :product) > 0"
-                " AND (SELECT points FROM products WHERE id = :product) = :price"
-                " AND (SELECT points FROM users WHERE id = :user) >= :price",
-                product=product_id,
-                price=price,
-                user=user_id,
+                and_(
+                    select(Product.stock)
+                    .where(Product.id == product_id)
+                    .scalar_subquery()
+                    > 0,
+                    select(Product.points)
+                    .where(Product.id == product_id)
+                    .scalar_subquery()
+                    == price,
+                    select(User.points).where(User.id == user_id).scalar_subquery()
+                    >= price,
+                ),
             )
             product.stock = Product.stock - 1
             user.points = User.points - price
@@ -417,7 +424,11 @@ def news():
             "scientificamerican.com,nature.com,sciencedaily.com,"
             "theconversation.com,sciencenews.org",
         )
-        articles = environmental_news["articles"]
+        articles = [
+            item
+            for item in environmental_news["articles"]
+            if is_web_url(item.get("url"))
+        ]
     except (NewsAPIException, RequestException, KeyError) as e:
         print(f"Error fetching news: {e}")
         articles = []

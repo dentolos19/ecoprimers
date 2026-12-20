@@ -31,7 +31,7 @@ The app keeps SQLAlchemy models in [`lib/models.py`](../../src/lib/models.py) an
 
 - Follow the SQLite conventions: lowercase text UUIDs, ISO 8601 UTC timestamps with milliseconds, booleans as `0` and `1`, and JSON stored as text.
 - D1 has no interactive transactions or row locks. Reads run immediately, while writes wait until `session.commit()` and run as one atomic batch. A read in the same session does not see uncommitted writes, so commit before reading them back.
-- Write balance changes as SQL expressions, such as `User.points - price`, so they apply to the current value. When a write depends on a condition, add `guard(session, condition, **parameters)` from [`lib/database.py`](../../src/lib/database.py) before it; a false condition aborts the whole batch.
+- Write balance changes as SQL expressions, such as `User.points - price`, so they apply to the current value. When a write depends on a condition, add `guard(session, condition)` from [`lib/database.py`](../../src/lib/database.py) before it, with the condition as a SQLAlchemy expression rather than raw SQL; a false condition aborts the whole batch.
 - Change the schema by adding a numbered SQL file to `migrations/`. Alchemy applies pending files on the next `just start` or `just deploy` and refuses edited ones, so never change an applied file. `tests/test_migrations.py` fails until the migrations match the models.
 - Tests run against in-memory SQLite and a fake D1 binding, so they need no services.
 

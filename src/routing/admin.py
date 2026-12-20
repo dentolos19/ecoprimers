@@ -48,7 +48,7 @@ def admin_events_new():
                 "Invalid file type! Only images with extensions .png, .jpg, .jpeg, and .gif are allowed.",
                 "danger",
             )
-            return redirect(request.url)
+            return redirect(request.path)
 
         image_url = storage.upload_asset(event_image)
 
@@ -99,7 +99,7 @@ def admin_events_manage(id):
                 "Invalid file type! Only images with extensions .png, .jpg, .jpeg, and .gif are allowed.",
                 "danger",
             )
-            return redirect(request.url)
+            return redirect(request.path)
         elif event_image:
             image_url = storage.upload_asset(event_image)
 
