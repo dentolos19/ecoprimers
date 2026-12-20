@@ -11,7 +11,7 @@
 
 ## Stages
 
-`environment` selects the stage. An empty environment or `production` deploys the `production` stage; any other name deploys its own stage. `workerName` in `alchemy.run.ts` is the only hard-coded name, and every resource name derives from it. In `production`, the Worker, database, and bucket are all `ecoprimers`; the Worker keeps the name it had before Alchemy, so Alchemy adopts it with its custom domain and `Room` Durable Objects. Every other stage appends its name, so the `staging` stage's Worker, database, and bucket are `ecoprimers-staging`. Only `production` is served on `ecoprimers.dennise.me`; other stages use their `workers.dev` URL.
+`environment` selects the stage. An empty environment or `production` deploys the `production` stage; any other name deploys its own stage. `workerName` in `alchemy.run.ts` is the only hard-coded name, and every resource name derives from it. In `production`, the Worker is `ecoprimers-app` and the database and bucket are `ecoprimers`. Every other stage appends its name, so the `staging` stage's Worker is `ecoprimers-app-staging` and its database and bucket are `ecoprimers-staging`. Never rename a deployed Worker: Alchemy replaces it, and a replace deletes the old Worker. Only `production` is served on `ecoprimers.dennise.me`; other stages use their `workers.dev` URL.
 
 Every stage except `production` imports [`scripts/seed.sql`](../../scripts/seed.sql), the demo events, products, and tasks, into its new database. Production keeps its own content.
 

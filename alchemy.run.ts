@@ -16,10 +16,11 @@ const infisicalProject = "ecoprimers";
 const domain = "ecoprimers.dennise.me";
 
 /**
- * Derives every resource name from `workerName`. Production keeps the Worker name deployed before Alchemy, so
- * adopting it keeps the live Worker and its `Room` Durable Objects, and every other stage appends its own name, so
- * `ecoprimers` becomes `ecoprimers-staging`. Names only allow lowercase letters, digits, and hyphens, so `dev_dennise`
- * becomes `dev-dennise`.
+ * Derives every resource name from `workerName`: the app Worker is `ecoprimers-app`, and the database and bucket
+ * `ecoprimers`. Every stage other than production appends its own name, so `ecoprimers-app` becomes
+ * `ecoprimers-app-staging`. Names only allow lowercase letters, digits, and hyphens, so `dev_dennise` becomes
+ * `dev-dennise`. The Worker deployed before Alchemy keeps the bare `ecoprimers` name and is never adopted; see decision
+ * 0003.
  */
 const names = Effect.gen(function* () {
   const { stage } = yield* Stack;
@@ -50,7 +51,7 @@ export const App = Effect.gen(function* () {
   const name = yield* names;
   const production = stage === productionStage;
   return yield* Cloudflare.Worker("App", {
-    name: name(),
+    name: name("app"),
     // A Python Worker: Alchemy uploads the `.py` files under `src/` and the packages `just build` vendors into
     // `src/python_modules`. See decision 0003.
     main: "./src/worker.py",
@@ -121,8 +122,5 @@ export default Alchemy.Stack(
   Effect.gen(function* () {
     const app = yield* App;
     return { url: app.url };
-  }).pipe(
-    // Takes over resources deployed before Alchemy, keeping the live Worker, instead of failing on the conflict.
-    Alchemy.AdoptPolicy.adopt(true),
-  ),
+  }),
 );

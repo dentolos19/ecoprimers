@@ -10,7 +10,7 @@ Eco Primers deployed with Wrangler from `wrangler.jsonc`, vendored Python packag
 
 ## Decision
 
-[`alchemy.run.ts`](../../alchemy.run.ts) declares every resource: the Python Worker on `ecoprimers.dennise.me`, the D1 database with its migrations, the R2 bucket, and the `Room` Durable Object. `just plan`, `just deploy`, and `just destroy` run Alchemy for a stage chosen by `environment`. The `production` stage adopts the Worker deployed before Alchemy under its existing name, which keeps its custom domain and Durable Objects; other stages append their name and use `workers.dev`.
+[`alchemy.run.ts`](../../alchemy.run.ts) declares every resource: the Python Worker on `ecoprimers.dennise.me`, the D1 database with its migrations, the R2 bucket, and the `Room` Durable Object. `just plan`, `just deploy`, and `just destroy` run Alchemy for a stage chosen by `environment`. The app deploys as a new Worker, `ecoprimers-app` in `production` and `ecoprimers-app-<stage>` elsewhere, and the stack adopts nothing. Adopting the Worker deployed before Alchemy would serve a placeholder that answers with a 503 until the real upload, and renaming a Worker already in state replaces it, deleting the old one. Only `production` is served on `ecoprimers.dennise.me`; other stages use `workers.dev`.
 
 Alchemy runs a `.py` entry point as a Python Worker but uploads only `.py` files, and it uses a ready `src/python_modules` folder as-is. [`scripts/vendor.py`](../../scripts/vendor.py) therefore vendors the packages itself with uv against the Pyodide index, as `pywrangler sync` did, applies the Pillow backports from [0002](0002-pillow-upload-parser-backports.md), and links the templates and prompts into a vendored `ecoprimers_files` package so they reach the Worker.
 
@@ -20,6 +20,8 @@ Application secrets live in the `ecoprimers` Infisical project, `prod` for produ
 
 - **Keep Wrangler.** It works, but D1 and R2 would need separate provisioning, and Eco Primers would be the only project on it.
 - **Copy templates into Python modules at build time.** Linking keeps one copy and lets `alchemy dev` reload edited templates.
+- **Adopt the `ecoprimers` Worker.** It keeps the name, but the site serves a 503 placeholder during the deploy, as Tekong's first deploy showed.
+- **Detach the domain, then deploy.** The site is down until the new Worker attaches it.
 
 ## Consequences
 
@@ -27,7 +29,8 @@ Application secrets live in the `ecoprimers` Infisical project, `prod` for produ
 - `just start` runs the real Worker locally in workerd, with D1, R2, and the Durable Object, instead of the Flask development server and Docker services.
 - Vendoring resolves the newest matching Pyodide wheels whenever `pyproject.toml` or the vendoring scripts change, as `pywrangler sync` did.
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
-- The app secrets in the GitHub `Production` environment become unused after the cutover in the [migration plan](../plans/2026-12-20-alchemy-d1-r2-migration.md).
+- The cutover deployed `ecoprimers-app` on `workers.dev` first, then moved the custom domain to it with the Workers domains API and `override_existing_origin`, with no failed requests. The old `ecoprimers` Worker, with its `Room` Durable Objects, which held no data, was then deleted, so a rollback redeploys the last Wrangler release.
+- The app secrets in the GitHub `Production` environment are unused since the cutover in the [migration plan](../plans/2026-12-20-alchemy-d1-r2-migration.md).
 
 ### References
 
