@@ -6,7 +6,7 @@ from resend.exceptions import ResendError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from lib import google
+from lib import google, limits
 from lib.database import sql
 from lib.models import User, UserRole
 from main import app
@@ -49,6 +49,10 @@ def login():
     if request.method == "POST":
         email = request.form["email"]
         password = request.form["password"]
+
+        if not limits.check("login", email):
+            flash("Too many attempts. Please wait a minute and try again.", "danger")
+            return render_template("login.html"), 429
 
         user = sql.session.query(User).filter_by(email=email).first()
 
@@ -173,6 +177,10 @@ def reset_password():
         email = request.form["email"]
         security = request.form["security"]
         new_password = request.form["new_password"]
+
+        if not limits.check("reset", email):
+            flash("Too many attempts. Please wait a minute and try again.", "danger")
+            return render_template("reset-password.html"), 429
 
         # Fetch the user from the database
         user = sql.session.query(User).filter_by(email=email).first()

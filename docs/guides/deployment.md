@@ -15,17 +15,23 @@
 
 Every stage except `production` imports [`scripts/seed.sql`](../../scripts/seed.sql), the demo events, products, and tasks, into its new database. Production keeps its own content.
 
-Deployed stages keep their state in Cloudflare, in the `ecoprimers-state` Worker, so CI and every machine with the Cloudflare credentials share it. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, Durable Objects, D1, R2, and the `dennise.me` zone's Workers routes.
+Cloudflare resources that hold data or state are protected in `production`: the D1 database, the R2 bucket, and the Worker, which hosts the `Room` Durable Object. A plan or deploy that would replace or delete one fails, and `destroy` refuses. Remove `protect` from [`alchemy.run.ts`](../../alchemy.run.ts) on purpose before such a change. Other stages are not protected.
+
+Deployed stages keep their state in Cloudflare, in the `ecoprimers-state` Worker, so CI and every machine with the Cloudflare credentials share it. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, Durable Objects, D1, R2, Turnstile, and the `dennise.me` zone's Workers routes.
 
 ## Secrets
 
-Application secrets live in the `ecoprimers` project in [Infisical](https://infisical.com): the `production` stage reads the `prod` environment, and every other stage reads `dev` unless a local `.env` exists. `production` never reads `.env`. D1 and R2 are bindings, so the app holds no data credentials. Add any new key to the Worker's `env` in `alchemy.run.ts`, to [`.env.template`](../../.env.template), and to both Infisical environments.
+Application secrets live in the `ecoprimers` project in [Infisical](https://infisical.com): the `production` stage reads the `prod` environment, and every other stage reads `dev` unless a local `.env` exists. `production` never reads `.env`. D1 and R2 are bindings, so the app holds no data credentials. The Turnstile keys are not secrets to manage: `production` creates its own widget and binds the keys from it, and every other stage uses Cloudflare's [always-pass test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/). Add any new key to the Worker's `env` in `alchemy.run.ts`, to [`.env.template`](../../.env.template), and to both Infisical environments.
 
 Supply `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `ALCHEMY_PASSWORD` through the process environment. Locally, connect a machine identity once with `bunx alchemy profile edit --add Infisical`.
 
 ## Automatic Deployment
 
-A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/deploy.yml) after the [Quality Gate](../../.github/workflows/test.yml) passes. It uses the GitHub `Production` environment, sets the deployment credentials from repository secrets, logs into Infisical with its OIDC token through the shared GitHub machine identity in `INFISICAL_IDENTITY_ID`, and runs `just deploy --yes`, since a push to `main` approves the plan printed in the log. The identity trusts only `main`, so a manual run from another branch fails before deploying.
+A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/deploy.yml) after the [Quality Gate](../../.github/workflows/test.yml) passes. It uses the GitHub `Production` environment, sets the deployment credentials from repository secrets, logs into Infisical with its OIDC token through the shared GitHub machine identity in `INFISICAL_IDENTITY_ID`, and runs `just deploy --yes`, since a push to `main` approves the plan printed in the log. A second push waits for the running deploy instead of cancelling it. The identity trusts only `main`, so a manual run from another branch fails before deploying.
+
+## Drift Check
+
+The [Alchemy Drift Check workflow](../../.github/workflows/drift.yml) runs `just drift` every Monday at 01:00 UTC, and on demand. It compares the `production` stage with Cloudflare and never repairs: the job fails and GitHub emails the owner when someone changed a resource outside Alchemy, or when a resource could not be checked because a deploy was interrupted. Read the plan in the log, then undo the dashboard change or run `just deploy` to bring Cloudflare back to the code. Run `just drift` locally for the same check. It does not use the `Production` environment, so it cannot deploy.
 
 ## Schema Changes
 

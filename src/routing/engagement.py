@@ -17,6 +17,9 @@ from lib.prompts import load
 from main import app
 from utils import is_web_url, require_login
 
+# Cloudflare's documented always-pass Turnstile secret, which every stage except production uses.
+test_secret_key = "1x0000000000000000000000000000000AA"
+
 
 def is_valid_image(file):
     from PIL import Image
@@ -200,12 +203,14 @@ def redeem_reward(product_id):
         flash("The security check is unavailable. Please try again.", "danger")
         return redirect(url_for("rewards"))
 
+    # Cloudflare's always-pass test secret answers with `example.com` and no action, so stages that use it skip
+    # those two checks.
+    testing = data["secret"] == test_secret_key
     if (
         not response.ok
         or not result.get("success")
-        or result.get("action") != "redeem-reward"
-        or not hostname
-        or result.get("hostname") != hostname
+        or (not testing and result.get("action") != "redeem-reward")
+        or (not testing and (not hostname or result.get("hostname") != hostname))
     ):
         flash("Turnstile verification failed. Please try again.", "danger")
         return redirect(url_for("rewards"))

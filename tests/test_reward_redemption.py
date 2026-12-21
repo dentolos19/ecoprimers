@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from lib.database import sqlite_engine
 from lib.models import Base, Product, Task, Transaction, User
 from main import app
-from routing.engagement import redeem_reward, tasks_verify
+from routing.engagement import redeem_reward, tasks_verify, test_secret_key
 
 
 class RewardRedemptionTests(unittest.TestCase):
@@ -98,6 +98,21 @@ class RewardRedemptionTests(unittest.TestCase):
         self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 40)
         self.assertEqual(self.db.query(Product).filter_by(id="item").one().stock, 1)
         self.assertEqual(self.db.query(Transaction).count(), 1)
+
+    def test_test_secret_skips_action_and_hostname_checks(self):
+        answer = SimpleNamespace(
+            ok=True, json=lambda: {"success": True, "hostname": "example.com"}
+        )
+        for secret, points in (("test-secret", 100), (test_secret_key, 40)):
+            with (
+                self.subTest(secret=secret),
+                patch("routing.engagement.env.get", return_value=secret),
+                patch("routing.engagement.requests.post", return_value=answer),
+            ):
+                self.redeem()
+            self.assertEqual(
+                self.db.query(User).filter_by(id="alice").one().points, points
+            )
 
     def test_rejects_negative_stored_price(self):
         self.db.query(Product).filter_by(id="item").one().points = -1

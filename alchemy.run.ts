@@ -9,11 +9,20 @@ import { passphraseEncryption } from "alchemy/State/PassphraseEncryption";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Redacted from "effect/Redacted";
 
 const workerName = "ecoprimers";
 const productionStage = "production";
 const infisicalProject = "ecoprimers";
 const domain = "ecoprimers.dennise.me";
+
+// Cloudflare's documented Turnstile test keys: the widget always passes and works on any hostname. Every stage other
+// than production uses them, so `alchemy dev` and test stages need no real widget.
+const turnstileTestSiteKey = "1x00000000000000000000AA";
+const turnstileTestSecretKey = "1x0000000000000000000000000000000AA";
+
+// Rate limit namespaces for this app are 1400 to 1499. Test stages count apart from production.
+const rateLimitNamespaces = { production: 1400, other: 1410 };
 
 /**
  * Derives every resource name from `workerName`: the app Worker is `ecoprimers-app`, and the database and bucket
@@ -38,18 +47,29 @@ export const Database = Effect.gen(function* () {
     migrations: "./migrations",
     // Production keeps its own content; every other stage starts with the demo events, products, and tasks.
     importFiles: stage === productionStage ? [] : ["./scripts/seed.sql"],
-  });
+  }).pipe(Alchemy.RemovalPolicy.protect(stage === productionStage));
 });
 
 export const Bucket = Effect.gen(function* () {
+  const { stage } = yield* Stack;
   const name = yield* names;
-  return yield* Cloudflare.R2.Bucket("Bucket", { name: name() });
+  return yield* Cloudflare.R2.Bucket("Bucket", { name: name() }).pipe(
+    Alchemy.RemovalPolicy.protect(stage === productionStage),
+  );
 });
 
 export const App = Effect.gen(function* () {
   const { stage } = yield* Stack;
   const name = yield* names;
   const production = stage === productionStage;
+  // Production gets its own widget, whose keys never leave Cloudflare and Alchemy's encrypted state. The widget
+  // covers subdomains, so it only lists the app's domain.
+  const turnstile = production
+    ? yield* Cloudflare.Turnstile.Widget("Turnstile", { name: name("turnstile"), domains: [domain], mode: "managed" })
+    : undefined;
+  const namespace = production ? rateLimitNamespaces.production : rateLimitNamespaces.other;
+  const database = yield* Database;
+  const bucket = yield* Bucket;
   return yield* Cloudflare.Worker("App", {
     name: name("app"),
     // A Python Worker: Alchemy uploads the `.py` files under `src/` and the packages `just build` vendors into
@@ -57,13 +77,17 @@ export const App = Effect.gen(function* () {
     main: "./src/worker.py",
     // This date selects Python 3.14; `scripts/vendor.py` targets the same version.
     compatibility: { date: "2026-10-01" },
-    // Every request reaches Flask first, which serves `/static` from the `ASSETS` binding.
-    assets: { directory: "./public", runWorkerFirst: true },
+    // A request for a file in `public` is served by the asset layer and never starts Python; every other request
+    // reaches Flask.
+    assets: { directory: "./public" },
+    // Edge hits skip the Worker. Only `/assets/<id>` sends a public `Cache-Control`, and its content never changes.
+    cache: { enabled: true, crossVersionCache: true },
     // Production is served only on its custom domain; other stages use their workers.dev URL.
     domain: production ? domain : undefined,
     workersDev: !production,
     dev: { port: 3000 },
     observability: {
+      enabled: true,
       logs: { enabled: true, invocationLogs: true },
       traces: { enabled: true },
       issues: { enabled: true },
@@ -81,15 +105,24 @@ export const App = Effect.gen(function* () {
       RESEND_FROM_EMAIL: secret("RESEND_FROM_EMAIL"),
       RESEND_FROM_NAME: secret("RESEND_FROM_NAME"),
       SECRET_KEY: secret("SECRET_KEY"),
-      TURNSTILE_SECRET_KEY: secret("TURNSTILE_SECRET_KEY"),
-      TURNSTILE_SITE_KEY: secret("TURNSTILE_SITE_KEY"),
+      TURNSTILE_SECRET_KEY: turnstile?.secret ?? Redacted.make(turnstileTestSecretKey),
+      TURNSTILE_SITE_KEY: turnstile?.sitekey ?? turnstileTestSiteKey,
 
-      DATABASE: yield* Database,
-      BUCKET: yield* Bucket,
+      DATABASE: database,
+      BUCKET: bucket,
+      // Throttle sign-in and password resets by client IP and by the account they target.
+      AUTH_ACCOUNT_LIMIT: Cloudflare.RateLimit("AUTH_ACCOUNT_LIMIT", {
+        namespaceId: namespace + 1,
+        simple: { limit: 5, period: 60 },
+      }),
+      AUTH_IP_LIMIT: Cloudflare.RateLimit("AUTH_IP_LIMIT", {
+        namespaceId: namespace,
+        simple: { limit: 10, period: 60 },
+      }),
       // Fans direct messages out to WebSockets. The class is `Room` in `src/lib/room.py`.
       ROOMS: Cloudflare.DurableObject("Room"),
     },
-  });
+  }).pipe(Alchemy.RemovalPolicy.protect(production));
 });
 
 export default Alchemy.Stack(

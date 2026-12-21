@@ -25,6 +25,16 @@ Use `just install` to install Bun and Python dependencies. `just check` uses Bun
 - The local D1 database applies the migrations in `migrations/` and imports [`scripts/seed.sql`](../../scripts/seed.sql) when `just start` begins. Local data persists between runs; delete `.alchemy/` to start over.
 - Restart `just start` after changing Python dependencies or when an edit does not reload.
 
+## Static Files and Caching
+
+Files in `public/` are served by the Workers asset layer before the Worker starts, so CSS, scripts, images, and `icon.png` never boot Python. Templates reach them through `static()` in [`routes.py`](../../src/routes.py), which maps `static('css/base.css')` to `/static/css/base.css` and `static('icon.png')` to `/icon.png`. Flask has no static route, so a missing file is a 404 page from Flask.
+
+Workers Cache is on with `crossVersionCache`, so a response with a public `Cache-Control` is served from the edge without starting the Worker. Only `/assets/<id>` sends one: each upload gets a new UUID that is never overwritten, so its content never changes and it is cached for a year. Do not send a public `Cache-Control` from another route without checking that it is safe to share between users. `alchemy dev` does not emulate the cache.
+
+## Rate Limits
+
+[`lib/limits.py`](../../src/lib/limits.py) throttles `/login` and `/reset_password` with two Workers Rate Limit bindings, `AUTH_IP_LIMIT` (10 requests a minute per client IP) and `AUTH_ACCOUNT_LIMIT` (5 a minute per email address), each counted per route. Exceeding either returns a 429 page. A failing binding lets the request through, and counts are kept per Cloudflare location. Production and other stages use separate namespaces, 1400 and 1410, so reserve 1400 to 1499 for this app. See [0005](../decisions/0005-hardening-the-stack.md).
+
 ## Database
 
 The app keeps SQLAlchemy models in [`lib/models.py`](../../src/lib/models.py) and talks to D1 through a small DB-API driver and `sqlite+d1` dialect in [`lib/d1.py`](../../src/lib/d1.py) (see [0004](../decisions/0004-d1-and-r2.md)).

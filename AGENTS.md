@@ -12,6 +12,7 @@ Eco Primers is a sustainability community web app where users join events, compl
 - `just test`: Runs the Python unit tests, which need no services.
 - `just secure`: Scans for leaked secrets, vulnerable dependencies, workflow issues, and insecure code. Needs Docker.
 - `just plan`: Previews what `just deploy` would change. Pass `environment=<stage>` for a stage other than production.
+- `just drift`: Checks the production stage for changes made outside Alchemy and reports them without repairing. Pass `environment=<stage>` for another stage.
 - `just deploy`: Deploys the production stage, or the stage named by `environment`.
 - `just destroy`: Deletes every resource of the stage named by `environment`, and refuses without one.
 

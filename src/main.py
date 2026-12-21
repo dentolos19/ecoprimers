@@ -45,25 +45,3 @@ database.init(app)
 
 # Import routes into the main module
 from routes import *
-
-
-@app.get("/static/<path:path>")
-@app.get("/icon.png")
-def serve_asset(path="icon.png"):
-    from pathlib import Path
-
-    from flask import Response, request, send_from_directory
-
-    asset_path = "icon.png" if path == "icon.png" else f"static/{path}"
-    workers_env = request.environ.get("workers.env")
-    if workers_env is None:
-        return send_from_directory(
-            Path(__file__).resolve().parents[1] / "public", asset_path
-        )
-
-    from pyodide.ffi import run_sync
-
-    result = run_sync(workers_env.ASSETS.fetch(f"https://assets.local/{asset_path}"))
-    return Response(
-        run_sync(result.bytes()), status=result.status, headers=result.headers
-    )
