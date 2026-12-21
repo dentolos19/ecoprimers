@@ -15,6 +15,9 @@ const workerName = "ecoprimers";
 const productionStage = "production";
 const infisicalProject = "ecoprimers";
 const domain = "ecoprimers.dennise.me";
+// The name the app shows to OpenRouter and in the email sender, and the address it sends email from.
+const displayName = "Eco Primers";
+const senderEmail = "apps@dennise.me";
 
 // Cloudflare's documented Turnstile test keys: the widget always passes and works on any hostname. Every stage other
 // than production uses them, so `alchemy dev` and test stages need no real widget.
@@ -68,6 +71,11 @@ export const App = Effect.gen(function* () {
     ? yield* Cloudflare.Turnstile.Widget("Turnstile", { name: name("turnstile"), domains: [domain], mode: "managed" })
     : undefined;
   const namespace = production ? rateLimitNamespaces.production : rateLimitNamespaces.other;
+  // Production uses the plain name. `alchemy dev` and deployed test stages say which they are, so their OpenRouter
+  // requests and emails are told apart from production's.
+  const title = production
+    ? displayName
+    : `${displayName} (${process.env.ALCHEMY_DEV === "true" ? "Development" : "Preview"})`;
   const database = yield* Database;
   const bucket = yield* Bucket;
   return yield* Cloudflare.Worker("App", {
@@ -98,12 +106,14 @@ export const App = Effect.gen(function* () {
       NEWS_API_KEY: secret("NEWS_API_KEY"),
       OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
       OPENROUTER_MODEL: secret("OPENROUTER_MODEL"),
-      OPENROUTER_REFERER: secret("OPENROUTER_REFERER"),
-      OPENROUTER_TITLE: secret("OPENROUTER_TITLE"),
+      // Production keeps its custom domain and never resolves to `workers.dev`. Every other stage uses the URL the
+      // Worker is served at, which is `workers.dev` when deployed and the local server under `alchemy dev`.
+      OPENROUTER_REFERER: production ? `https://${domain}` : Cloudflare.Worker.URL,
+      OPENROUTER_TITLE: title,
       OPENWEATHER_API_KEY: secret("OPENWEATHER_API_KEY"),
       RESEND_API_KEY: secret("RESEND_API_KEY"),
-      RESEND_FROM_EMAIL: secret("RESEND_FROM_EMAIL"),
-      RESEND_FROM_NAME: secret("RESEND_FROM_NAME"),
+      RESEND_FROM_EMAIL: senderEmail,
+      RESEND_FROM_NAME: title,
       SECRET_KEY: secret("SECRET_KEY"),
       TURNSTILE_SECRET_KEY: turnstile?.secret ?? Redacted.make(turnstileTestSecretKey),
       TURNSTILE_SITE_KEY: turnstile?.sitekey ?? turnstileTestSiteKey,
