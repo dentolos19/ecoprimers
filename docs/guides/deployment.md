@@ -31,7 +31,7 @@ A push to `main` runs the [Alchemy Deployment workflow](../../.github/workflows/
 
 ## Drift Check
 
-The [Alchemy Drift Check workflow](../../.github/workflows/drift.yml) runs `just drift` every Friday at 16:00 UTC (Saturday 00:00 Singapore time), and on demand. It compares the `production` stage with Cloudflare and never repairs: the job fails and GitHub emails the owner when someone changed a resource outside Alchemy, or when a resource could not be checked because a deploy was interrupted. Read the plan in the log, then undo the dashboard change or run `just deploy` to bring Cloudflare back to the code. Run `just drift` locally for the same check. It does not use the `Production` environment, so it cannot deploy.
+The [Alchemy Drift Check workflow](../../.github/workflows/drift.yml) runs `just drift` every Saturday at 00:00 UTC, and on demand. It compares the `production` stage with Cloudflare and never repairs: the job fails and GitHub emails the owner when someone changed a resource outside Alchemy, or when a resource could not be checked because a deploy was interrupted. Read the plan in the log, then undo the dashboard change or run `just deploy` to bring Cloudflare back to the code. Run `just drift` locally for the same check. It does not use the `Production` environment, so it cannot deploy.
 
 ## Schema Changes
 
