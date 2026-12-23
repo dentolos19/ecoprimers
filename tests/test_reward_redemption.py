@@ -128,6 +128,38 @@ class TaskRewardTests(EngagementTestCase):
         self.assertEqual(self.points(), 140)
         self.assertEqual(self.db.query(TaskStatus).one().attempts, 2)
 
+    def test_already_rewarded_redirects_without_needing_an_image(self):
+        self.assertEqual(self.verify().status_code, 200)
+        response = self.browser("alice").post("/engagement/tasks/task")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/engagement/tasks")
+
+    def test_daily_reset_follows_singapore_midnight(self):
+        self.add(
+            TaskStatus(
+                task_id="task",
+                user_id="alice",
+                completed=True,
+                attempts=1,
+                updated_at=datetime(2026, 12, 23, 15, 59, 59, tzinfo=UTC),
+            )
+        )
+        from main import app
+        from routing.engagement import SINGAPORE, tasks_rewarded_today
+
+        with app.app_context(), patch("routing.engagement.datetime") as mock_datetime:
+            # 2026-12-23 23:59:59 SGT (still same day in Singapore)
+            mock_datetime.now.side_effect = lambda tz=None: datetime(
+                2026, 12, 23, 15, 59, 59, tzinfo=UTC
+            ).astimezone(tz or SINGAPORE)
+            self.assertEqual(tasks_rewarded_today("alice"), {"task"})
+
+            # 2026-12-24 00:00:00 SGT (new day in Singapore, even though still Dec 23 in UTC)
+            mock_datetime.now.side_effect = lambda tz=None: datetime(
+                2026, 12, 23, 16, 0, 0, tzinfo=UTC
+            ).astimezone(tz or SINGAPORE)
+            self.assertEqual(tasks_rewarded_today("alice"), set())
+
     def test_a_photo_earns_points_once_for_everyone(self):
         self.add(
             Task(id="other", name="Other", description="d", points=50, criteria="c")

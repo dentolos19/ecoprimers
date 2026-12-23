@@ -14,7 +14,7 @@ Eco Primers encourages sustainable, eco-friendly habits by rewarding people for 
 - **Accounts**: Email sign-up and sign-in, Google sign-in, password reset with a link sent by email through Resend, and editable profiles with followers. Only the owner sees their email address and birthday.
 - **Home**: Visitors see how points work. Members see their points, the next reward, today's tasks, and their events.
 - **Events**: Browse upcoming and past events, view details, sign up, and withdraw. Sign-up closes when the event's date has passed in UTC.
-- **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points. Each task rewards a member once a day, counted in UTC, and each photo earns points once, whoever sends it.
+- **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points. Each task rewards a member once a day, counted in Singapore time (UTC+8), and each photo earns points once, whoever sends it.
 - **Rewards**: Members redeem points for reward products, protected by Cloudflare Turnstile.
 - **Transactions**: Members view their point transactions, see a transaction dashboard, and export transactions to an Excel file.
 - **Community**: Members create, edit, delete, like, comment on, save, and share posts, and follow other members. Each member can publish 30 posts, comments, shares, and messages a minute.

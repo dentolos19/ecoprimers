@@ -2,7 +2,7 @@ import hashlib
 import io
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
 import requests
 from flask import (
@@ -31,9 +31,17 @@ ALREADY_REWARDED = "You already earned points for this task today. Come back tom
 PHOTO_USED = "This photo already earned points. Take a new one."
 
 
+# Singapore stays on UTC+8 year-round, so a fixed offset avoids depending on tzdata in Workers.
+SINGAPORE = timezone(timedelta(hours=8))
+
+
 def rewarded_today(user_id: str):
-    """Matches the rows that say a user earned a task's points since midnight UTC."""
-    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    """Matches the rows that say a user earned a task's points since midnight in Singapore (UTC+8)."""
+    midnight = (
+        datetime.now(SINGAPORE)
+        .replace(hour=0, minute=0, second=0, microsecond=0)
+        .astimezone(UTC)
+    )
     return and_(
         TaskStatus.user_id == user_id,
         TaskStatus.completed,
@@ -122,6 +130,9 @@ def tasks_verify(id):
     if request.method == "GET":
         return render_template("tasks-verify.html", task=task, rewarded=rewarded)
 
+    if rewarded:
+        flash(ALREADY_REWARDED, "info")
+        return redirect(url_for("tasks"))
     file = request.files.get("image")
     if not file:
         flash("Choose an image first.", "danger")
@@ -132,9 +143,6 @@ def tasks_verify(id):
         flash(storage.INVALID_IMAGE, "danger")
         return redirect(request.path)
 
-    if rewarded:
-        flash(ALREADY_REWARDED, "info")
-        return redirect(url_for("tasks"))
     transaction_id = reward_id(image)
     if sql.session.get(Transaction, transaction_id):
         flash(PHOTO_USED, "danger")
