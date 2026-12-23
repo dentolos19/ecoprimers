@@ -11,24 +11,24 @@ Eco Primers encourages sustainable, eco-friendly habits by rewarding people for 
 
 ## Core Features
 
-- **Accounts**: Email sign-up and login, Google sign-in, password reset by email through Resend, and editable profiles with followers and followings.
+- **Accounts**: Email sign-up and sign-in, Google sign-in, password reset with a link sent by email through Resend, and editable profiles with followers. Only the owner sees their email address and birthday.
 - **Events**: Browse events, view details, sign up, and withdraw.
-- **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points.
+- **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points. Each task rewards a member once a day, counted in UTC.
 - **Rewards**: Members redeem points for reward products, protected by Cloudflare Turnstile.
 - **Transactions**: Members view their point transactions, see a transaction dashboard, and export transactions to an Excel file.
 - **Community**: Members create, edit, delete, like, comment on, save, and share posts, and follow other members.
 - **Messaging**: Direct messages between members with real-time delivery over WebSockets, message search, and restoring deleted messages.
-- **Chatbot**: An AI assistant that gives sustainability tips.
-- **News and weather**: Environmental news from NewsAPI and current weather from OpenWeather.
+- **Assistant**: Eco Bot, an AI assistant that gives sustainability tips.
+- **News and weather**: Environmental news from NewsAPI and current weather from OpenWeather. When one is down, only its own section says so.
 - **Donations**: A donation form that accepts amounts from S$0.50 to S$999,999.00 and shows a thank-you message.
-- **Administration**: A dashboard with engagement analytics and AI-generated recommendations, plus create, edit, and delete pages for users, events, tasks, products, and transactions.
-- **Dark mode**: A per-session light and dark theme toggle.
+- **Administration**: A dashboard with engagement analytics and AI-generated recommendations, plus create, edit, and delete pages for users, events, tasks, and products. Transactions can be viewed and deleted.
+- **Themes**: Light and dark follow the system, and members can pick one for their session.
 
 ## Scope
 
 - Routes are defined in [`src/routes.py`](src/routes.py) and [`src/routing/`](src/routing/), and data models in [`src/lib/models.py`](src/lib/models.py).
 - AI features use OpenRouter with the prompts in [`src/prompts/`](src/prompts/).
-- Uploaded images are stored in Cloudflare R2 and limited to PNG, JPEG, and GIF.
+- Uploaded images are stored in Cloudflare R2 and limited to PNG, JPEG, and GIF up to 8 MB.
 
 ### Out of Scope
 

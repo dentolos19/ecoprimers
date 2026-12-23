@@ -9,13 +9,13 @@
 ## Styling
 
 - Custom styles live in [`public/static/css/`](public/static/css/). Prefer Bootstrap classes and add custom CSS only when Bootstrap has no equivalent.
-- `base.css` defines the full-height app shell and the admin layout. `utilities.css` defines layered containers. `fun.css` defines decorative backgrounds.
+- `base.css` defines the full-height app shell, the admin layout, the `split` and card grids, 40px touch targets on small screens, and reduced motion. `utilities.css` defines layered containers, `messages.css` the messaging layout, and `fun.css` decorative backgrounds.
 - No custom color, font, or radius tokens are defined; the Bootstrap defaults apply.
 
 ## Theming
 
-- The `<html>` element sets `data-bs-theme` to `dark` or `light` from the session, and dark mode is the default.
-- Dark mode also loads `base-dark.css` and `fun-dark.css` for overrides that Bootstrap's theme does not cover.
+- `<html>` always has `data-bs-theme` set to `light` or `dark`. It follows the system until the member picks a theme in the account menu, which the session remembers. A small script in `base.html` applies the system theme before the page paints.
+- Write dark overrides as `[data-bs-theme="dark"]` rules next to the light ones.
 
 ## Layout
 
@@ -26,5 +26,14 @@
 
 ## Components
 
-- Shared partials live in [`src/templates/components/`](src/templates/components/): navigation, flash messages, and toasts.
+- Shared partials and macros live in [`src/templates/components/`](src/templates/components/). Build forms from `forms.html` (`field`, `area`, `image`, `actions`), sign-in pages from `auth.html`, and admin pages from `admin.html`.
 - Flash messages render as Bootstrap toasts bordered with the message category color. Client code creates matching toasts with [`toast.ts`](src/client/toast.ts).
+- A form with `data-confirm`, `data-confirm-title`, and `data-confirm-action` asks in the shared dialog before it is submitted. Use it for every destructive action; admin deletions ask for the item's name on their own page instead.
+- Submitting a form disables its button and shows a spinner, both from [`base.ts`](src/client/base.ts).
+
+## Conventions
+
+- Each page sets the `title` block and has one `h1` and one primary action.
+- Every field has a visible label. Icon-only buttons have an `aria-label`, and decorative images an empty `alt`.
+- Lists and feeds have an empty state, and data loaded by scripts has loading and error states with Try Again.
+- Headings, labels, and buttons use Title Case; full sentences end with a period. Use Sign In, Sign Up, Sign Out, Save Changes, Delete, Cancel, and Try Again.
