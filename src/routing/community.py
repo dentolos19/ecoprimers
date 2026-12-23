@@ -1,8 +1,8 @@
 from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import joinedload, selectinload
 
-from lib import accounts, storage
-from lib.database import commit, sql
+from lib import accounts, limits, storage
+from lib.database import add_once, commit, sql
 from lib.models import (
     Message,
     Post,
@@ -20,6 +20,8 @@ from utils import redirect_back, require_login, text_field
 POSTS_PER_PAGE = 30
 POST_LIMIT = 5000
 COMMENT_LIMIT = 1000
+UPDATE_FAILED = "We could not update this post. Please try again."
+TOO_MANY = "You are posting very quickly. Wait a minute and try again."
 
 POST_DETAILS = (
     joinedload(Post.user),
@@ -42,6 +44,19 @@ def find_own_post(post_id: str) -> Post:
     if post is None:
         abort(404, "This post does not exist or was removed.")
     return post
+
+
+def may_publish() -> bool:
+    """Returns whether the signed-in user may publish now, and says why not."""
+    if limits.check_publish(accounts.require_user().id):
+        return True
+    flash(TOO_MANY, "danger")
+    return False
+
+
+def back_to_post(post_id: str):
+    """Returns to the page a post was shown on, at that post."""
+    return redirect_back(url_for("community"), f"post-{post_id}")
 
 
 def followed_members() -> list[User]:
@@ -116,6 +131,8 @@ def community_post():
     if not content:
         flash("Write something before you post.", "danger")
         return render_template("community-new.html", content=content), 400
+    if not may_publish():
+        return render_template("community-new.html", content=content), 429
 
     try:
         image_url = storage.upload_image(image) if image else None
@@ -146,6 +163,8 @@ def community_edit(post_id):
     if not content:
         flash("Write something before you save.", "danger")
         return redirect(url_for("community_edit", post_id=post_id))
+    if not may_publish():
+        return render_template("community-edit.html", post=post, content=content), 429
 
     try:
         image_url = storage.upload_image(image) if image else post.image_url
@@ -177,25 +196,34 @@ def community_delete(post_id):
 @require_login
 def toggle_follow(user_id):
     toggle_follow_status(user_id)
-    return redirect_back(url_for("community"))
+    return back_to_post(text_field("post_id", 100))
 
 
 def toggle_reaction(model: type[PostLike] | type[PostSaved], post_id: str):
-    """Adds the signed-in user's like or save to a post, or removes it."""
+    """Adds the signed-in user's like or save to a post, or removes it.
+
+    The page's script asks for JSON and updates the button in place. Without it, the form reloads the page.
+    """
     post_id = find_post(post_id).id
     user_id = accounts.require_user().id
-    reaction = (
-        sql.session.query(model).filter_by(post_id=post_id, user_id=user_id).first()
-    )
+    mine = sql.session.query(model).filter_by(post_id=post_id, user_id=user_id)
+    reactions = mine.all()
 
-    if reaction:
+    # An old double click may have left two rows, so all of them go.
+    for reaction in reactions:
         sql.session.delete(reaction)
-    else:
-        sql.session.add(model(post_id=post_id, user_id=user_id))
-    if not commit("reaction_failed", post_id=post_id):
-        flash("We could not update this post. Please try again.", "danger")
+    if not reactions:
+        add_once(sql.session, model, post_id=post_id, user_id=user_id)
+    saved = commit("reaction_failed", post_id=post_id)
 
-    return redirect_back(url_for("community"))
+    if request.accept_mimetypes.best == "application/json":
+        if not saved:
+            return {"error": UPDATE_FAILED}, 503
+        count = sql.session.query(model).filter_by(post_id=post_id).count()
+        return {"active": not reactions, "count": count}
+    if not saved:
+        flash(UPDATE_FAILED, "danger")
+    return back_to_post(post_id)
 
 
 @app.route("/community/posts/<post_id>/like", methods=["POST"])
@@ -218,7 +246,10 @@ def share_post(post_id):
 
     if not recipient_id or sql.session.get(User, recipient_id) is None:
         flash("Choose someone to share this post with.", "danger")
-        return redirect_back(url_for("community"))
+        return back_to_post(post_id)
+
+    if not may_publish():
+        return back_to_post(post_id)
 
     post.shares = Post.shares + 1
     sql.session.add(
@@ -234,7 +265,7 @@ def share_post(post_id):
     else:
         flash("We could not share this post. Please try again.", "danger")
 
-    return redirect_back(url_for("community"))
+    return back_to_post(post_id)
 
 
 @app.route("/community/posts/<post_id>/comment", methods=["POST"])
@@ -244,7 +275,10 @@ def post_comment(post_id):
     message = text_field("comment_text", COMMENT_LIMIT)
     if not message:
         flash("Write a comment before you post it.", "danger")
-        return redirect_back(url_for("community"))
+        return back_to_post(post_id)
+
+    if not may_publish():
+        return back_to_post(post_id)
 
     sql.session.add(
         PostComment(
@@ -256,4 +290,4 @@ def post_comment(post_id):
     else:
         flash("We could not post your comment. Please try again.", "danger")
 
-    return redirect_back(url_for("community"))
+    return back_to_post(post_id)

@@ -1,14 +1,27 @@
 """Request-scoped SQLAlchemy sessions on D1 in the Worker and on SQLite elsewhere."""
 
+import uuid
 from typing import Any
 
 from flask import Flask, g, request
-from sqlalchemy import ColumnElement, Engine, case, create_engine, event, func, select
+from sqlalchemy import (
+    ColumnElement,
+    Engine,
+    case,
+    create_engine,
+    event,
+    exists,
+    func,
+    insert,
+    literal,
+    select,
+)
 from sqlalchemy.dialects import registry
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from lib.log import log_error
+from lib.models import Base, now
 
 registry.register("sqlite.d1", "lib.d1", "D1Dialect")
 
@@ -71,6 +84,33 @@ def guard(session: Session, condition: ColumnElement[bool]) -> None:
         select(func.json(case((condition, "1"), else_="guard failed"))),
         execution_options={"batch": True},
     )
+
+
+def add_once(session: Session, model: type[Base], **values: str) -> None:
+    """Adds a row unless one with the same values exists when the session's writes are applied.
+
+    Two requests can both find nothing before either writes, such as a double click, so the insert checks again.
+    """
+    moment = now()
+    row = {"id": str(uuid.uuid4()), "created_at": moment, "updated_at": moment} | values
+    columns = model.__table__.columns
+    missing = ~exists().where(
+        *(getattr(model, name) == value for name, value in values.items())
+    )
+    source = select(
+        *(literal(value, columns[name].type) for name, value in row.items())
+    ).where(missing)
+    session.connection().execute(
+        insert(model).from_select(list(row), source, include_defaults=False)
+    )
+
+
+def contains(column: Any, text: str) -> ColumnElement[bool]:
+    """Matches a column that contains `text` in any letter case, with every character taken literally.
+
+    It does not use `LIKE`, because D1 fails on patterns over 50 bytes.
+    """
+    return func.instr(func.lower(column), func.lower(text)) > 0
 
 
 def init(app: Flask) -> None:

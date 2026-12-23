@@ -11,7 +11,7 @@ from PIL import Image
 from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash
 
-from lib import news
+from lib import news, weather
 from lib.database import Database, sqlite_engine
 from lib.models import Base, User, UserRole
 from main import app
@@ -22,9 +22,9 @@ PASSWORD_HASH = generate_password_hash(PASSWORD, method="pbkdf2:sha1:1")
 SAME_ORIGIN = {"Sec-Fetch-Site": "same-origin"}
 
 
-def image_bytes(image_format: str = "PNG") -> bytes:
+def image_bytes(image_format: str = "PNG", color: str = "black") -> bytes:
     data = io.BytesIO()
-    Image.new("RGB", (1, 1)).save(data, format=image_format)
+    Image.new("RGB", (1, 1), color).save(data, format=image_format)
     return data.getvalue()
 
 
@@ -39,7 +39,13 @@ class FakeLimiter:
 
 
 def limiters(**overrides) -> dict:
-    names = ("AUTH_IP_LIMIT", "AUTH_ACCOUNT_LIMIT", "AI_LIMIT", "EMAIL_LIMIT")
+    names = (
+        "AI_LIMIT",
+        "AUTH_ACCOUNT_LIMIT",
+        "AUTH_IP_LIMIT",
+        "EMAIL_LIMIT",
+        "PUBLISH_LIMIT",
+    )
     return {name: FakeLimiter() for name in names} | overrides
 
 
@@ -60,6 +66,7 @@ class AppTestCase(unittest.TestCase):
         self.start(patch("requests.sessions.Session.request", side_effect=offline))
         self.send_email = self.start(patch("lib.email.send"))
         self.start(patch.multiple(news, _articles=[], _expires=0.0))
+        self.start(patch.object(weather, "_reports", {}))
 
         engine = sqlite_engine()
         self.addCleanup(engine.dispose)

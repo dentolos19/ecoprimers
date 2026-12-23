@@ -1,7 +1,7 @@
 from flask import request
 from sqlalchemy import and_, or_
 
-from lib import accounts
+from lib import accounts, limits
 from lib.database import commit, sql
 from lib.models import Message, User
 from lib.socket import notify
@@ -67,6 +67,8 @@ def send_message():
         return {"error": f"Messages are limited to {MESSAGE_LIMIT} characters"}, 400
     if sql.session.get(User, receiver_id) is None:
         return {"error": "This member does not exist"}, 404
+    if not limits.check_publish(user_id):
+        return {"error": "Too many messages. Wait a minute and try again."}, 429
 
     message = Message(sender_id=user_id, receiver_id=receiver_id, message=content)
     sql.session.add(message)

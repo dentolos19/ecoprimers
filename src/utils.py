@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from functools import wraps
 from urllib.parse import urlsplit, urlunsplit
 
@@ -7,7 +8,8 @@ from flask import flash, redirect, request, url_for
 from lib import accounts
 
 
-def redirect_back(fallback: str):
+def redirect_back(fallback: str, anchor: str = ""):
+    """Returns to the page a form was sent from, at the element with the ID `anchor` when one is given."""
     try:
         target = urlsplit(request.referrer or "")
     except ValueError:
@@ -20,7 +22,9 @@ def redirect_back(fallback: str):
     ):
         return redirect(fallback)
     return redirect(
-        urlunsplit(("", "", target.path or "/", target.query, target.fragment))
+        urlunsplit(
+            ("", "", target.path or "/", target.query, anchor or target.fragment)
+        )
     )
 
 
@@ -75,3 +79,17 @@ def require_admin(func):
 def text_field(name: str, limit: int) -> str:
     """Returns a trimmed form field, cut to `limit` characters, or an empty string when it is missing."""
     return request.form.get(name, "").strip()[:limit]
+
+
+def parse_date(value: str | None) -> date | None:
+    """Reads a date from a form or link, or returns `None` when it is not one."""
+    try:
+        return date.fromisoformat(value or "")
+    except ValueError:
+        return None
+
+
+def birthday_field() -> str:
+    """Returns the form's optional birthday, or an empty string when it is not a past date."""
+    birthday = parse_date(text_field("birthday", 10))
+    return birthday.isoformat() if birthday and birthday <= date.today() else ""

@@ -1,4 +1,4 @@
-"""Rate limits on sign-in, emails, and AI requests, counted by Workers Rate Limit bindings."""
+"""Rate limits on sign-in, emails, AI requests, and what members publish, counted by Workers Rate Limit bindings."""
 
 from flask import request
 
@@ -45,3 +45,8 @@ def check_ai(user_id: str) -> bool:
 def check_email(address: str) -> bool:
     """Returns whether another email may go to an address, so nobody can flood someone's inbox."""
     return within_limit("EMAIL_LIMIT", f"address:{address.strip().lower()}")
+
+
+def check_publish(user_id: str) -> bool:
+    """Returns whether a user may publish another post, comment, or message."""
+    return within_limit("PUBLISH_LIMIT", f"user:{user_id}")

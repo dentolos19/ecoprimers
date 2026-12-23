@@ -2,11 +2,11 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import joinedload
 
 from lib import accounts
-from lib.database import commit, sql
-from lib.models import EventAttendee, Post, Transaction, User, UserFollow
+from lib.database import add_once, commit, sql
+from lib.models import Event, EventAttendee, Post, Transaction, User, UserFollow
 from main import app
 from routing.auth import EMAIL_TAKEN
-from utils import redirect_back, require_login, text_field
+from utils import birthday_field, redirect_back, require_login, text_field
 
 
 def find_member(user_id: str) -> User:
@@ -37,7 +37,7 @@ def toggle_follow_status(user_id: str) -> None:
         sql.session.delete(follow)
         message = f"You unfollowed {member.name}."
     else:
-        sql.session.add(UserFollow(user_id=member.id, follower_id=follower.id))
+        add_once(sql.session, UserFollow, user_id=member.id, follower_id=follower.id)
         message = f"You are following {member.name}."
 
     if commit("follow_failed", user_id=user_id):
@@ -55,6 +55,8 @@ def render_profile(user: User):
         attendings=query(EventAttendee)
         .options(joinedload(EventAttendee.event))
         .filter_by(user_id=user.id)
+        .join(EventAttendee.event)
+        .order_by(Event.date.desc())
         .all(),
         posts=query(Post)
         .filter_by(user_id=user.id)
@@ -111,7 +113,7 @@ def profile_edit():
             user.email_verified_at = None
         user.name = name
         user.bio = text_field("bio", 1000)
-        user.birthday = text_field("birthday", 10)
+        user.birthday = birthday_field()
 
         if commit("profile_update_failed"):
             # A new address ends the account's other sessions, but not this one.
@@ -144,6 +146,7 @@ def profile_followers(id):
     return render_template(
         "profile-follows.html",
         title="Followers",
+        member_id=id,
         empty="Nobody follows this member yet.",
         members=[follow.follower for follow in follows],
     )
@@ -161,6 +164,7 @@ def profile_followings(id):
     return render_template(
         "profile-follows.html",
         title="Following",
+        member_id=id,
         empty="This member does not follow anyone yet.",
         members=[follow.user for follow in follows],
     )

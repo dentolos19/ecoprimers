@@ -6,7 +6,7 @@ from lib.database import commit, sql
 from lib.log import log_error
 from lib.models import User, UserRole, now
 from main import app
-from utils import text_field
+from utils import birthday_field, text_field
 
 TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a minute and try again."
 EMAIL_TAKEN = "An account with this email already exists."
@@ -155,7 +155,7 @@ def signup():
                 name=name,
                 password=accounts.hash_password(password),
                 bio=text_field("bio", 1000),
-                birthday=text_field("birthday", 10),
+                birthday=birthday_field(),
             )
         )
         if commit("sign_up_failed"):

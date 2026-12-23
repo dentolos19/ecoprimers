@@ -243,6 +243,8 @@ class Message(Base):
 
 
 class Rooms(Base):
+    """Nothing reads or writes this table. It stays because dropping it would need a migration."""
+
     __tablename__ = "rooms"
 
     user_1: Mapped[str] = mapped_column(ForeignKey("users.id"))

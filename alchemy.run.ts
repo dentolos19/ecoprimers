@@ -141,6 +141,11 @@ export const App = Effect.gen(function* () {
         namespaceId: namespace + 3,
         simple: { limit: 1, period: 60 },
       }),
+      // Caps how fast one user can publish posts, comments, and messages.
+      PUBLISH_LIMIT: Cloudflare.RateLimit("PUBLISH_LIMIT", {
+        namespaceId: namespace + 4,
+        simple: { limit: 30, period: 60 },
+      }),
       // Fans direct messages out to WebSockets. The class is `Room` in `src/lib/room.py`.
       ROOMS: Cloudflare.DurableObject("Room"),
     },
