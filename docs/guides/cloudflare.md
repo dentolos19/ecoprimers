@@ -29,11 +29,24 @@ Use `just install` to install Bun and Python dependencies. `just check` uses Bun
 
 Files in `public/` are served by the Workers asset layer before the Worker starts, so CSS, scripts, images, and `icon.png` never boot Python. Templates reach them through `static()` in [`routes.py`](../../src/routes.py), which maps `static('css/base.css')` to `/static/css/base.css` and `static('icon.png')` to `/icon.png`. Flask has no static route, so a missing file is a 404 page from Flask.
 
-Workers Cache is on with `crossVersionCache`, so a response with a public `Cache-Control` is served from the edge without starting the Worker. Only `/assets/<id>` sends one: each upload gets a new UUID that is never overwritten, so its content never changes and it is cached for a year. Do not send a public `Cache-Control` from another route without checking that it is safe to share between users. `alchemy dev` does not emulate the cache.
+Workers Cache is on with `crossVersionCache`, so a response with a public `Cache-Control` is served from the edge without starting the Worker. Only `/assets/<id>` sends one: each upload gets a new UUID that is never overwritten, so its content never changes and it is cached for a year. Every other response says `no-store`, which [`lib/http.py`](../../src/lib/http.py) adds, because Workers Cache keeps a response without the header for two hours, even a signed-in page. Do not send a public `Cache-Control` from another route without checking that it is safe to share between users. `alchemy dev` does not emulate the cache.
 
 ## Rate Limits
 
-[`lib/limits.py`](../../src/lib/limits.py) throttles `/login` and `/reset_password` with two Workers Rate Limit bindings, `AUTH_IP_LIMIT` (10 requests a minute per client IP) and `AUTH_ACCOUNT_LIMIT` (5 a minute per email address), each counted per route. Exceeding either returns a 429 page. A failing binding lets the request through, and counts are kept per Cloudflare location. Production and other stages use separate namespaces, 1400 and 1410, so reserve 1400 to 1499 for this app. See [0005](../decisions/0005-hardening-the-stack.md).
+[`lib/limits.py`](../../src/lib/limits.py) counts requests with Workers Rate Limit bindings. Exceeding one returns a 429 or a message on the page. A failing binding lets the request through, and counts are kept per Cloudflare location.
+
+| Binding              | Limit         | Counts                                                                                  |
+| -------------------- | ------------- | --------------------------------------------------------------------------------------- |
+| `AUTH_IP_LIMIT`      | 10 per minute | `/login`, `/signup`, and `/reset_password`, each per client IP                          |
+| `AUTH_ACCOUNT_LIMIT` | 5 per minute  | The same routes, each per email address                                                 |
+| `AI_LIMIT`           | 10 per minute | OpenRouter requests per user: the assistant, task checks, and dashboard recommendations |
+| `EMAIL_LIMIT`        | 1 per minute  | Emails per address                                                                      |
+
+Production and other stages use separate namespaces, starting at 1400 and 1410, so reserve 1400 to 1499 for this app. See [0005](../decisions/0005-hardening-the-stack.md).
+
+## Messaging
+
+Messages are posted to `/api/messages` and stored in D1. The browser also opens a WebSocket at `/ws/dm/<member>`, which [`worker.py`](../../src/worker.py) handles before Flask, since WSGI cannot answer an upgrade. It checks the `Origin`, the session, and that the member exists, then hands the socket to the pair's `Room` Durable Object with the user's ID. The room only sends: it answers pings, closes a socket that sends more than 256 characters, and allows 10 sockets per member. A page without a socket polls every five seconds.
 
 ## Database
 
@@ -58,6 +71,6 @@ The backports check the exact version and each file's source hash, are safe to r
 
 ## Image Uploads
 
-Uploads are stored in the R2 bucket bound as `BUCKET`, keyed by a UUID and served from `/assets/<id>` by [`lib/storage.py`](../../src/lib/storage.py). Image uploads accept PNG, JPEG, and GIF contents. Restricting the detected format also prevents EPS files renamed with an allowed extension from reaching the vulnerable EPS parser in Pillow 12.2 ([GHSA-pg7v-jwj7-p798](https://github.com/advisories/GHSA-pg7v-jwj7-p798)).
+Uploads are stored in the R2 bucket bound as `BUCKET`, keyed by a UUID and served from `/assets/<id>` by [`lib/storage.py`](../../src/lib/storage.py). Image uploads accept PNG, JPEG, and GIF contents up to 8 MB, and the stored type comes from the contents, never from the browser. Any other stored type is only offered as a download, and every asset is served with a `sandbox` policy, so an upload cannot run scripts on this site. Restricting the detected format also prevents EPS files renamed with an allowed extension from reaching the vulnerable EPS parser in Pillow 12.2 ([GHSA-pg7v-jwj7-p798](https://github.com/advisories/GHSA-pg7v-jwj7-p798)).
 
 The backports do not include all security fixes in Pillow 13. The current upload validator opens and verifies images; it does not decode pixels, seek animation frames, transform, or encode images. Do not add those operations to the Worker without reassessing the older wheel. Review the [release notes](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html) when changing image handling or when a compatible Worker wheel becomes available.
