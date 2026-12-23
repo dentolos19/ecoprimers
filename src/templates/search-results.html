@@ -28,7 +28,7 @@ endblock %} {% block body %}
         <h2>
           <a class="stretched-link" href="{{ url_for('messaging', receiver_id=other.id) }}">{{ "To " if sent else "From " }}{{ other.name }}</a>
         </h2>
-        <p>{{ message.message }}</p>
+        <p>{{ message.message | plain_text }}</p>
         <p>{{ message.created_at | relative_time }}</p>
       </div>
     </article>

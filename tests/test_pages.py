@@ -5,6 +5,7 @@ from support import AppTestCase
 
 from lib import weather
 from lib.enums import TransactionType
+from lib.format import plain_text
 from lib.models import (
     Event,
     EventAttendee,
@@ -135,6 +136,34 @@ class PageTests(AppTestCase):
         self.assertEqual(data["totalUsers"], 3)
         self.assertEqual(data["monthlyUsers"][-1]["count"], 3)
         self.assertEqual(data["monthlyTransactions"][-1]["count"], 1)
+
+    def test_previews_keep_underscores_and_arithmetic(self):
+        self.assertEqual(
+            plain_text("my_file_name and 2 * 3 * 4"), "my_file_name and 2 * 3 * 4"
+        )
+        self.assertEqual(
+            plain_text("**bold** _it_ `a_b` [link](https://x.test)"), "bold it a_b link"
+        )
+
+    def test_message_previews_strip_markdown_and_keep_html_escaped(self):
+        self.add(
+            Message(
+                sender_id="bob",
+                receiver_id="alice",
+                message="Bring **a hat** and <script>alert(1)</script>!",
+                is_visible=True,
+            )
+        )
+        for path in (
+            "/community/messages",
+            "/community/search-results?search_query=hat",
+        ):
+            with self.subTest(path=path):
+                page = self.browser("alice").get(path).text
+                self.assertIn("Bring a hat", page)
+                self.assertNotIn("**a hat**", page)
+                self.assertNotIn("<script>alert(1)</script>", page)
+                self.assertIn("&lt;script&gt;", page)
 
 
 class AdminTests(AppTestCase):

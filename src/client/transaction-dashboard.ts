@@ -35,7 +35,13 @@ drawForTheme(() => {
         },
       ],
     },
-    options: { scales: { y: { beginAtZero: true, border: { display: false }, ticks: { precision: 0 } } } },
+    options: {
+      layout: { padding: { right: 6 } },
+      scales: {
+        x: { ticks: { autoSkip: true, maxTicksLimit: 7, maxRotation: 0 } },
+        y: { beginAtZero: true, border: { display: false }, ticks: { precision: 0 } },
+      },
+    },
   });
 
   new Chart(dailyChart, {
@@ -58,7 +64,10 @@ drawForTheme(() => {
           callbacks: { label: ({ dataset, parsed }) => `${dataset.label}: ${Math.abs(parsed.y).toLocaleString()}` },
         },
       },
-      scales: { x: { stacked: true }, y: { stacked: true, border: { display: false }, ticks: { precision: 0 } } },
+      scales: {
+        x: { stacked: true, ticks: { autoSkip: true, maxTicksLimit: 7, maxRotation: 0 } },
+        y: { stacked: true, border: { display: false }, ticks: { precision: 0 } },
+      },
     },
   });
 });

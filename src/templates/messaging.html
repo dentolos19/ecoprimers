@@ -33,7 +33,7 @@ receiver else "Messages" }}{% endblock %} {% block styles %}
         {{ avatar(name) }}
         <span class="member-text">
           <span class="member-name">{{ name }}</span>
-          <span>{{ "You: " if latest.sender_id == sender_id }}{{ latest.message | truncate(80) }}</span>
+          <span>{{ "You: " if latest.sender_id == sender_id }}{{ latest.message | plain_text | truncate(80) }}</span>
         </span>
         <time datetime="{{ latest.sent_at.isoformat() }}">{{ latest.sent_at | relative_time | replace(" ago", "") }}</time>
       </a>

@@ -88,7 +88,9 @@
 .brand {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-width: 2.75rem;
   min-height: 2.75rem;
   margin-right: auto;
   font-family: var(--font-heading);
@@ -426,6 +428,13 @@
   width: 100%;
 }
 
+.tile-action > .tag {
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: 0.875rem;
+}
+
 .tile-off .photo {
   opacity: 0.55;
   filter: grayscale(0.7);
@@ -518,6 +527,11 @@
   display: flex;
   flex-shrink: 0;
   gap: 0.5rem;
+}
+
+.row-actions .btn-quiet:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .facts {
@@ -617,6 +631,7 @@
 
 a.stat:hover {
   background: var(--leaf-soft);
+  border-color: var(--leaf-color);
 }
 
 .stat .figure-number {

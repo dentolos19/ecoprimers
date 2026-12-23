@@ -1,5 +1,6 @@
 """Template filters for dates, numbers, and names."""
 
+import re
 from datetime import UTC, date, datetime
 
 from flask import Flask
@@ -42,12 +43,23 @@ def initials(name: str) -> str:
     return "".join(word[0] for word in (words[:1] + words[1:][-1:])).upper()
 
 
+def plain_text(value: str) -> str:
+    """Removes common inline Markdown syntax for single-line message previews. Output stays auto-escaped."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", value)
+    # Markers only count at a word's edge, so `my_file_name` and `2 * 3 * 4` stay as written.
+    text = re.sub(r"(?<!\w)(\*\*|__|\*|_)(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", text)
+    text = re.sub(r"`([^`]+)`", r"\1", text)
+    text = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", text)
+    return " ".join(text.split())
+
+
 def init(app: Flask) -> None:
     for name, function in {
         "as_date": as_date,
         "full_date": full_date,
         "initials": initials,
         "number": number,
+        "plain_text": plain_text,
         "relative_time": relative_time,
     }.items():
         app.add_template_filter(function, name)

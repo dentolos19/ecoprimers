@@ -87,6 +87,7 @@
   .hero-inner {
     grid-template-columns: 1fr 1fr;
     gap: 4rem;
+    min-height: min(calc(100dvh - 5.75rem), 52rem);
     padding-block: 4rem 5rem;
   }
 
