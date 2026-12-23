@@ -1,18 +1,15 @@
 {% extends "base.html" %} {% from "components/forms.html" import actions, area, image %} {% block title %}Edit Post{%
 endblock %} {% block body %}
-<div class="d-flex justify-content-center container my-4">
+<div class="page page-narrow">
   <form
-    class="card w-100 shadow"
-    style="max-width: 600px"
+    class="form-card"
     method="post"
     action="{{ url_for('community_edit', post_id=post.id) }}"
     enctype="multipart/form-data"
   >
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h5 m-0 text-center">Edit Post</h1>
-      {{ area("content", "Content", content, maxlength=5000) }} {{ image(current=post.image_url, alt="Current image") }}
-      {{ actions(url_for("community"), "Save Changes") }}
-    </div>
+    <h1>Edit Post</h1>
+    {{ area("content", "Text", content, maxlength=5000) }} {{ image(current=post.image_url, alt="Current photo") }} {{
+    actions(url_for("community"), "Save Changes", pending="Saving…") }}
   </form>
 </div>
 {% endblock %}

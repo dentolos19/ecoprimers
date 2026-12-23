@@ -1,14 +1,11 @@
 {% extends "admin/base.html" %} {% from "components/forms.html" import actions, area, field, image %} {% block title %}{{
 "Manage Task" if task else "New Task" }}{% endblock %} {% block abody %}
-<div class="d-flex justify-content-center container py-3">
-  <form class="card w-100" style="max-width: 500px" method="post" enctype="multipart/form-data">
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h5 m-0 text-center">{{ "Manage Task" if task else "New Task" }}</h1>
-      {{ field("name", "Name", form.name, maxlength=200) }} {{ area("description", "Description", form.description,
-      maxlength=5000) }} {{ area("criteria", "Criteria", form.criteria, rows=2, maxlength=5000) }} {{ field("points",
-      "Points", form.points or 0, type="number", min=0, step=1) }} {{ image(current=task.image_url if task else none,
-      alt="Current image") }} {{ actions(url_for("admin_tasks"), "Save Changes" if task else "Create") }}
-    </div>
-  </form>
-</div>
+<form class="form-card page-narrow" method="post" enctype="multipart/form-data">
+  <h1>{{ "Manage Task" if task else "New Task" }}</h1>
+  {{ field("name", "Name", form.name, maxlength=200) }} {{ area("description", "Description", form.description,
+  maxlength=5000) }} {{ area("criteria", "Criteria", form.criteria, rows=2, maxlength=5000, hint="What the photo must show.
+  Members see this, and the AI model checks against it.") }} {{ field("points", "Points", form.points or 0, type="number",
+  min=0, step=1, hint="Earned once a day.") }} {{ image(current=task.image_url if task else none, alt="Current photo") }}
+  {{ actions(url_for("admin_tasks"), "Save Changes" if task else "Create") }}
+</form>
 {% endblock %}

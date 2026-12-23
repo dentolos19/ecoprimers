@@ -1,9 +1,10 @@
 import io
 import unittest
 
-from support import AppTestCase
+from support import AppTestCase, FakeLimiter, limiters
 
-from lib.models import Post, PostSaved, User, UserFollow
+from lib.database import add_once
+from lib.models import Post, PostComment, PostLike, PostSaved, User, UserFollow
 
 
 class CommunityAccessTests(AppTestCase):
@@ -30,6 +31,42 @@ class CommunityAccessTests(AppTestCase):
             browser.post("/community/posts/post/save")
             self.assertEqual(self.db.query(PostSaved).count(), count)
             self.db.rollback()
+
+    def test_a_reaction_answers_the_script_with_its_count(self):
+        self.add(PostLike(post_id="post", user_id="bob"))
+        browser = self.browser("alice")
+        for active, count in ((True, 2), (False, 1)):
+            response = browser.post(
+                "/community/posts/post/like", headers={"Accept": "application/json"}
+            )
+            self.assertEqual(response.json, {"active": active, "count": count})
+        # Without the script, the form returns to the same post.
+        response = browser.post(
+            "/community/posts/post/like",
+            headers={"Accept": "text/html", "Referer": "http://localhost/community"},
+        )
+        self.assertEqual(response.headers["Location"], "/community#post-post")
+
+    def test_two_requests_that_both_saw_nothing_add_one_row(self):
+        for _ in range(2):
+            add_once(self.db, PostLike, post_id="post", user_id="alice")
+        self.db.commit()
+        like = self.db.query(PostLike).one()
+        self.assertEqual((like.post_id, like.user_id), ("post", "alice"))
+        self.assertIsNotNone(like.created_at)
+
+    def test_publishing_is_limited(self):
+        limiter = FakeLimiter(allowed=False)
+        browser = self.browser("alice", **limiters(PUBLISH_LIMIT=limiter))
+        response = browser.post("/community/post", data={"content": "hello again"})
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("hello again", response.text)
+        browser.post("/community/posts/post/comment", data={"comment_text": "hi"})
+        browser.post("/community/posts/post/share", data={"recipientId": "bob"})
+        self.assertEqual(len(limiter.keys), 3)
+        self.assertEqual(self.db.query(Post).count(), 1)
+        self.assertEqual(self.db.query(PostComment).count(), 0)
+        self.assertEqual(self.fetch(Post, "post").shares, 0)
 
     def test_following_toggles_and_never_targets_yourself(self):
         browser = self.browser("alice")
@@ -77,7 +114,7 @@ class ProfilePrivacyTests(AppTestCase):
             page = self.browser(viewer).get("/profile/bob").text
             with self.subTest(viewer=viewer):
                 self.assertEqual("bob@example.test" in page, visible)
-                self.assertEqual("2000-01-02" in page, visible)
+                self.assertEqual("2 Jan 2000" in page, visible)
                 self.assertNotIn("old-secret-answer", page)
 
 

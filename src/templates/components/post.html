@@ -1,95 +1,107 @@
-{# One community post with its actions. Needs `post`, `followings`, and the `followed_ids` in it. #}
-{% set own = post.user_id == user_id %} {% set followed = post.user_id in followed_ids %} {% set liked = post.likes |
-selectattr("user_id", "equalto", user_id) | list %} {% set saved = post.saves | selectattr("user_id", "equalto",
-user_id) | list %}
-<article class="card w-100 shadow" style="max-width: 600px">
+{# One community post with its actions. Needs `post`, `followings`, and the `followed_ids` in it. #} {% from
+"components/ui.html" import avatar, icon %} {% set own = post.user_id == user_id %} {% set followed = post.user_id in
+followed_ids %} {% set liked = post.likes | selectattr("user_id", "equalto", user_id) | list %} {% set saved = post.saves
+| selectattr("user_id", "equalto", user_id) | list %}
+<article id="post-{{ post.id }}" class="post">
   <!-- Header -->
-  <div class="card-body bg-body-tertiary border-bottom d-flex justify-content-between align-items-center gap-2">
-    <h2 class="card-title h5 m-0 text-break">
-      <a class="text-reset text-decoration-none" href="{{ url_for('profile_other', id=post.user.id) }}"
-        >{{ post.user.name }}</a
-      >
-    </h2>
+  <div class="post-header">
+    {{ avatar(post.user.name) }}
+    <div class="row-text flex-fill" style="min-width: 0">
+      <h2 class="text-break">
+        <a href="{{ url_for('profile_other', id=post.user.id) }}">{{ post.user.name }}</a>
+      </h2>
+      <p>
+        <a href="{{ url_for('community_posted', post_id=post.id) }}"
+          ><time datetime="{{ post.created_at.isoformat() }}">{{ post.created_at | relative_time }}</time></a
+        >
+      </p>
+    </div>
     {% if own %}
-    <div class="d-flex gap-2">
-      <a class="btn btn-sm btn-secondary" href="{{ url_for('community_edit', post_id=post.id) }}">Edit</a>
-      <form
-        method="post"
-        action="{{ url_for('community_delete', post_id=post.id) }}"
-        data-confirm="This deletes the post with its likes and comments."
-        data-confirm-title="Delete Post?"
-        data-confirm-action="Delete"
+    <div class="dropdown">
+      <button
+        class="btn btn-quiet"
+        type="button"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+        aria-label="Post Options"
       >
-        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-      </form>
+        {{ icon("three-dots") }}
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+          <a class="dropdown-item" href="{{ url_for('community_edit', post_id=post.id) }}">{{ icon("pencil") }}Edit</a>
+        </li>
+        <li>
+          <form
+            method="post"
+            action="{{ url_for('community_delete', post_id=post.id) }}"
+            data-confirm="This deletes the post with its likes and comments."
+            data-confirm-title="Delete Post?"
+            data-confirm-action="Delete"
+          >
+            <button class="dropdown-item" type="submit">{{ icon("trash3") }}Delete</button>
+          </form>
+        </li>
+      </ul>
     </div>
     {% elif is_logged_in %}
     <form method="post" action="{{ url_for('toggle_follow', user_id=post.user_id) }}">
-      <button class="btn btn-sm {{ 'btn-secondary' if followed else 'btn-primary' }}" type="submit">
-        {{ "Unfollow" if followed else "Follow" }}
+      <input type="hidden" name="post_id" value="{{ post.id }}" />
+      <button class="btn btn-sm {{ 'btn-quiet' if followed else 'btn-secondary' }}" type="submit">
+        {{ "Unfollow" if followed else "Follow" }}<span class="visually-hidden"> {{ post.user.name }}</span>
       </button>
     </form>
     {% endif %}
   </div>
 
+  <!-- Text -->
+  <div class="post-text">{{ post.content }}</div>
+
   <!-- Image -->
   {% if post.image_url %}
-  <img class="img-fluid" src="{{ post.image_url }}" alt="Image posted by {{ post.user.name }}" loading="lazy" />
+  <img class="post-image" src="{{ post.image_url }}" alt="Photo posted by {{ post.user.name }}" loading="lazy" />
   {% endif %}
-
-  <!-- Caption -->
-  <div class="card-body text-break" style="white-space: pre-line">{{ post.user.name }}: {{ post.content }}</div>
 
   <!-- Actions -->
   {% if is_logged_in %}
-  <div class="card-body d-flex justify-content-between">
+  <div class="post-actions">
     <!-- Like -->
-    <form method="post" action="{{ url_for('toggle_like', post_id=post.id) }}">
-      <button
-        class="btn {{ 'btn-primary' if liked else 'btn-secondary' }}"
-        type="submit"
-        aria-pressed="{{ 'true' if liked else 'false' }}"
-        aria-label="Like, {{ len(post.likes) }}"
-      >
-        <i class="fa-solid fa-heart" aria-hidden="true"></i>
-        <span class="ms-1">{{ len(post.likes) }}</span>
+    <form method="post" action="{{ url_for('toggle_like', post_id=post.id) }}" data-reaction="heart">
+      <button class="btn btn-quiet" type="submit" aria-pressed="{{ 'true' if liked else 'false' }}" aria-label="Like">
+        {{ icon("heart-fill" if liked else "heart") }}
+        <span data-count>{{ post.likes | length }}</span>
       </button>
     </form>
 
     <!-- Comment -->
     <button
-      class="btn btn-secondary"
+      class="btn btn-quiet"
       type="button"
       data-bs-toggle="modal"
       data-bs-target="#comments-{{ post.id }}"
-      aria-label="Comments, {{ len(post.messages) }}"
+      aria-label="Comments, {{ post.messages | length }}"
     >
-      <i class="fa-solid fa-comment" aria-hidden="true"></i>
-      <span class="ms-1">{{ len(post.messages) }}</span>
+      {{ icon("chat") }}
+      <span>{{ post.messages | length }}</span>
     </button>
 
     <!-- Share -->
     <button
-      class="btn btn-secondary"
+      class="btn btn-quiet"
       type="button"
       data-bs-toggle="modal"
       data-bs-target="#share-{{ post.id }}"
       aria-label="Share, {{ post.shares }}"
     >
-      <i class="fa-solid fa-share" aria-hidden="true"></i>
-      <span class="ms-1">{{ post.shares }}</span>
+      {{ icon("send") }}
+      <span>{{ post.shares }}</span>
     </button>
 
     <!-- Save -->
-    <form method="post" action="{{ url_for('toggle_save', post_id=post.id) }}">
-      <button
-        class="btn {{ 'btn-primary' if saved else 'btn-secondary' }}"
-        type="submit"
-        aria-pressed="{{ 'true' if saved else 'false' }}"
-        aria-label="Save, {{ len(post.saves) }}"
-      >
-        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
-        <span class="ms-1">{{ len(post.saves) }}</span>
+    <form method="post" action="{{ url_for('toggle_save', post_id=post.id) }}" data-reaction="bookmark">
+      <button class="btn btn-quiet" type="submit" aria-pressed="{{ 'true' if saved else 'false' }}" aria-label="Save">
+        {{ icon("bookmark-fill" if saved else "bookmark") }}
+        <span data-count>{{ post.saves | length }}</span>
       </button>
     </form>
   </div>
@@ -99,17 +111,24 @@ user_id) | list %}
 {% if is_logged_in %}
 <!-- Comments Dialog -->
 <div id="comments-{{ post.id }}" class="modal fade" tabindex="-1" aria-labelledby="comments-title-{{ post.id }}">
-  <div class="modal-dialog modal-dialog-scrollable">
+  <div class="modal-dialog modal-dialog-scrollable modal-dialog-centered">
     <form class="modal-content" method="post" action="{{ url_for('post_comment', post_id=post.id) }}">
       <div class="modal-header">
-        <h2 id="comments-title-{{ post.id }}" class="modal-title h5">Comments</h2>
+        <h2 id="comments-title-{{ post.id }}" class="modal-title">Comments</h2>
         <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body vstack gap-2">
+      <div class="modal-body vstack gap-3">
         {% for message in post.messages | sort(attribute="created_at") %}
-        <div class="text-break"><strong>{{ message.user.name }}</strong>: {{ message.message }}</div>
+        <div class="comment">
+          {{ avatar(message.user.name) }}
+          <div>
+            <strong>{{ message.user.name }}</strong>
+            <span class="text-body-secondary">{{ message.created_at | relative_time }}</span>
+            <div>{{ message.message }}</div>
+          </div>
+        </div>
         {% else %}
-        <p class="text-body-secondary m-0">No comments yet.</p>
+        <p class="text-body-secondary m-0">No comments yet. Write the first one.</p>
         {% endfor %}
       </div>
       <div class="modal-footer flex-nowrap">
@@ -119,8 +138,9 @@ user_id) | list %}
           class="form-control"
           type="text"
           name="comment_text"
-          placeholder="Write a comment…"
+          placeholder="Write a comment"
           maxlength="1000"
+          autocomplete="off"
           required
         />
         <button class="btn btn-primary" type="submit">Post</button>
@@ -131,29 +151,32 @@ user_id) | list %}
 
 <!-- Share Dialog -->
 <div id="share-{{ post.id }}" class="modal fade" tabindex="-1" aria-labelledby="share-title-{{ post.id }}">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" method="post" action="{{ url_for('share_post', post_id=post.id) }}">
       <div class="modal-header">
-        <h2 id="share-title-{{ post.id }}" class="modal-title h5">Share Post</h2>
+        <h2 id="share-title-{{ post.id }}" class="modal-title">Share Post</h2>
         <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body">
+      <div class="modal-body vstack gap-3">
         {% if followings %}
-        <label class="form-label" for="recipient-{{ post.id }}">Share With</label>
-        <select id="recipient-{{ post.id }}" class="form-select" name="recipientId" required>
-          {% for member in followings %}
-          <option value="{{ member.id }}">{{ member.name }}</option>
-          {% endfor %}
-        </select>
+        <div>
+          <label class="form-label" for="recipient-{{ post.id }}">Send To</label>
+          <select id="recipient-{{ post.id }}" class="form-select" name="recipientId" required>
+            {% for member in followings %}
+            <option value="{{ member.id }}">{{ member.name }}</option>
+            {% endfor %}
+          </select>
+          <div class="form-text">They get a message with a link to this post.</div>
+        </div>
         {% else %}
         <p class="text-body-secondary m-0">Follow a member first to share posts with them.</p>
         {% endif %}
-      </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
-        {% if followings %}
-        <button class="btn btn-primary" type="submit">Share</button>
-        {% endif %}
+        <div class="form-actions">
+          <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+          {% if followings %}
+          <button class="btn btn-primary" type="submit">Share</button>
+          {% endif %}
+        </div>
       </div>
     </form>
   </div>

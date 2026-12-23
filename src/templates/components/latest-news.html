@@ -1,0 +1,11 @@
+<section class="section">
+  <div class="section-header">
+    <h2>Environmental News</h2>
+    <a href="{{ url_for('news') }}">View All News</a>
+  </div>
+  {% if articles %}
+  <div class="tile-grid tile-grid-wide">{% for article in articles %}{% include "components/article.html" %}{% endfor %}</div>
+  {% else %}
+  <p class="text-body-secondary">News is not available right now. Please check back later.</p>
+  {% endif %}
+</section>

@@ -1,34 +1,22 @@
-{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% block
-title %}Users{% endblock %} {% block abody %}
-<div class="container-fluid py-3">
-  <div class="card">
-    {{ list_header("Users", len(users), url_for("admin_users"), search, url_for("admin_users_new"), "New User") }}
-    <div class="list-group list-group-flush">
-      {% for user in users %}
-      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-        <div>
-          <h2 class="h5 text-break">{{ user.name }}</h2>
-          <p class="text-body-secondary m-0">
-            <span>
-              <i class="fa-solid fa-envelope fa-sm" aria-hidden="true"></i>
-              {{ user.email }}
-            </span>
-            <span class="mx-1">&bullet;</span>
-            <span>
-              <i class="fa-solid fa-gamepad fa-sm" aria-hidden="true"></i>
-              {{ user.points }} pts
-            </span>
-            <span class="mx-1">&bullet;</span>
-            <span class="badge {{ 'text-bg-warning' if user.role.value == 'admin' else 'text-bg-secondary' }}"
-              >{{ user.role.value | capitalize }}</span
-            >
-          </p>
-        </div>
-        {{ row_actions(user.name, url_for("admin_users_manage", id=user.id), url_for("admin_users_delete",
-        id=user.id)) }}
-      </div>
-      {% else %} {{ empty("No users match your search." if search else "No users yet.") }} {% endfor %}
+{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% from
+"components/ui.html" import avatar, points %} {% block title %}Users{% endblock %} {% block abody %} {{
+list_header("Users", users | length, url_for("admin_users"), search, url_for("admin_users_new"), "New User") }}
+<div class="rows">
+  {% for user in users %}
+  <div class="row-item">
+    {{ avatar(user.name) }}
+    <div class="row-text">
+      <h2>
+        <a class="stretched-link" href="{{ url_for('admin_users_manage', id=user.id) }}">{{ user.name }}</a>
+        {% if user.role.value == "admin" %}<span class="tag">Admin</span>{% endif %}
+      </h2>
+      <p class="facts">
+        <span>{{ user.email }}</span>
+        <span>{{ points(user.points) }}</span>
+      </p>
     </div>
+    {% if user.id != user_id %} {{ row_actions(user.name, url_for("admin_users_delete", id=user.id)) }} {% endif %}
   </div>
+  {% else %} {{ empty("No Users Found" if search else "No Users Yet") }} {% endfor %}
 </div>
 {% endblock %}

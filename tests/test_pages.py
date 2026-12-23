@@ -18,6 +18,7 @@ from lib.models import (
     Transaction,
     User,
     UserFollow,
+    UserRole,
 )
 from main import app
 
@@ -149,6 +150,47 @@ class AdminTests(AppTestCase):
         browser.post("/admin/products/new", data=form | {"points": "5"})
         self.assertEqual(self.db.query(Product).count(), 1)
 
+    def test_administrators_cannot_lock_themselves_out(self):
+        browser = self.browser("admin")
+        form = {"name": "Admin", "email": "admin@example.test"}
+        response = browser.post("/admin/users/admin", data=form | {"role": "user"})
+        self.assertEqual(response.status_code, 400)
+        browser.post("/admin/users/admin/delete", data={"name": "Admin"})
+        self.assertEqual(self.fetch(User, "admin").role, UserRole.ADMIN)
+
+    def test_saving_your_own_account_keeps_you_signed_in_and_says_so(self):
+        page = self.browser("admin").post(
+            "/admin/users/admin",
+            data={"name": "Admin", "email": "new@example.test", "role": "admin"},
+            follow_redirects=True,
+        )
+        self.assertEqual(page.request.path, "/admin/users")
+        self.assertIn("Your account was updated.", page.text)
+
+    def test_a_rejected_edit_keeps_what_was_typed(self):
+        response = self.browser("admin").post(
+            "/admin/users/bob",
+            data={"name": "Robert", "email": "not-an-email", "role": "user"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('value="Robert"', response.text)
+        self.assertEqual(self.fetch(User, "bob").name, "Bob")
+
+    def test_an_event_needs_a_real_date(self):
+        form = {"title": "Cleanup", "description": "d", "location": "Beach"}
+        browser = self.browser("admin")
+        for date, status in (("2026-02-30", 400), ("soon", 400), ("2026-02-28", 302)):
+            with self.subTest(date=date):
+                response = browser.post("/admin/events/new", data=form | {"date": date})
+                self.assertEqual(response.status_code, status)
+
+    def test_search_takes_long_text_and_symbols_literally(self):
+        browser = self.browser("admin")
+        for search, found in (("%", False), ("OB@EXAMPLE", True), ("x" * 200, False)):
+            with self.subTest(search=search):
+                page = browser.get("/admin/users", query_string={"search": search}).text
+                self.assertEqual("/admin/users/bob" in page, found)
+
     def test_a_user_with_activity_is_kept_with_an_explanation(self):
         self.add(Post(user_id="bob", content="hello", shares=0))
         page = self.browser("admin").post(
@@ -162,7 +204,7 @@ class AdminTests(AppTestCase):
 class NewsAndWeatherTests(AppTestCase):
     def test_a_failing_service_only_empties_its_section(self):
         self.add(
-            Event(id="event", title="Cleanup", location="Beach", date="2026-01-01")
+            Event(id="event", title="Cleanup", location="Beach", date="2999-01-01")
         )
         browser = self.browser()
         for url, text in (
@@ -193,7 +235,55 @@ class NewsAndWeatherTests(AppTestCase):
                 "lib.weather.requests.get",
                 return_value=Mock(status_code=200, json=lambda data=data: data),
             ):
+                weather._reports.clear()
                 self.assertIsNone(weather.current("Singapore"))
+
+    def test_the_weather_is_asked_for_once_per_place(self):
+        report = {"main": {"temp": 30}, "weather": [{"description": "rain"}]}
+        with patch(
+            "lib.weather.requests.get",
+            return_value=Mock(status_code=200, json=lambda: report),
+        ) as get:
+            for place in ("Yishun", "Yishun", "Bedok"):
+                self.assertEqual(
+                    weather.current(place), {"temperature": 30, "description": "rain"}
+                )
+        self.assertEqual(get.call_count, 2)
+
+
+class EventTests(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        self.add(
+            Event(id="past", title="Past", location="Beach", date="2020-01-01"),
+            Event(id="next", title="Next", location="Beach", date="2999-01-01"),
+        )
+
+    def attendances(self) -> list[str]:
+        self.db.rollback()
+        return [row.event_id for row in self.db.query(EventAttendee)]
+
+    def test_sign_up_is_once_and_only_before_the_event_ends(self):
+        browser = self.browser("alice")
+        for event in ("past", "next", "next"):
+            browser.post(f"/event/signup?id={event}")
+        self.assertEqual(self.attendances(), ["next"])
+        self.assertIn("has ended", browser.get("/event/details?id=past").text)
+
+    def test_past_and_upcoming_events_are_apart(self):
+        page = self.browser("alice").get("/events").text
+        self.assertLess(page.index("Next"), page.index("Past Events"))
+        self.assertGreater(
+            page.index("/event/details?id=past"), page.index("Past Events")
+        )
+
+    def test_a_donation_says_that_nothing_was_charged(self):
+        browser = self.browser("alice")
+        page = browser.post(
+            "/donation", data={"amount": "5"}, follow_redirects=True
+        ).text
+        self.assertIn("nothing was charged", page)
+        self.assertEqual(self.fetch(User, "alice").points, 100)
 
 
 if __name__ == "__main__":

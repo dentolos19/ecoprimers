@@ -1,40 +1,31 @@
-{% extends "base.html" %} {% block title %}{{ event.title }}{% endblock %} {% block body %}
-<div class="container my-5">
-  <div class="row g-4">
-    <div class="col-md-6">
-      <h1 class="display-5">{{ event.title }}</h1>
+{% extends "base.html" %} {% from "components/ui.html" import icon, photo %} {% block title %}{{ event.title }}{%
+endblock %} {% block body %}
+<div class="page">
+  <div class="split">
+    {{ photo(event.image_url, "photo-leaf event-cover", "calendar-event", eager=true) }}
+    <div>
+      <h1 class="mb-3 text-break">{{ event.title }}</h1>
+      <ul class="fact-list">
+        <li>{{ icon("calendar-event") }}<span>{{ event.date | full_date }}</span></li>
+        <li>{{ icon("geo-alt") }}<span>{{ event.location }}</span></li>
+        <li>
+          {{ icon("people") }}<span>{{ event.attendees | length }} {{ "went" if ended else "going" }}{{ ", including you"
+          if attending }}</span>
+        </li>
+        {% if weather %}
+        <li>
+          {{ icon("cloud-sun") }}<span>{{ weather.temperature | round | int }}°C there now, {{ weather.description }}</span>
+        </li>
+        {% elif not ended %}
+        <li>{{ icon("cloud-slash") }}<span>Weather is not available for this location right now.</span></li>
+        {% endif %}
+      </ul>
 
-      <p><strong>Attendees:</strong> {{ len(event.attendees) }}</p>
-      <p><strong>Location:</strong> {{ event.location }}</p>
-      <p><strong>Date:</strong> {{ event.date }}</p>
-
-      <hr />
-
-      <p class="lead">{{ event.description or "" }}</p>
-
-      <!-- Weather Info Section -->
-      <hr />
-      <h2 class="h4 my-4">Current Weather</h2>
-      {% if weather %}
-      <p><strong>Temperature:</strong> {{ weather.temperature }}°C</p>
-      <p><strong>Condition:</strong> {{ weather.description | capitalize }}</p>
-      {% else %}
-      <p class="text-body-secondary">Weather is not available for this location right now.</p>
-      {% endif %}
-    </div>
-
-    <div class="col-md-6">
-      <img
-        class="img-fluid object-fit-cover mb-3 w-100"
-        src="{{ event.image_url or static('img/placeholder.png') }}"
-        alt=""
-        style="height: 400px"
-      />
-
-      <hr />
-      <div class="d-flex justify-content-end">
-        {% if not is_logged_in %}
-        <a class="btn btn-success" href="{{ url_for('login') }}">Sign In to Join</a>
+      <div class="mt-4">
+        {% if ended %}
+        <p class="alert alert-info m-0">This event has ended.</p>
+        {% elif not is_logged_in %}
+        <a class="btn btn-primary btn-lg" href="{{ url_for('login') }}">Sign In to Join</a>
         {% elif attending %}
         <form
           method="post"
@@ -44,13 +35,19 @@
           data-confirm-action="Withdraw"
         >
           <input type="hidden" name="event_id" value="{{ event.id }}" />
-          <button class="btn btn-danger" type="submit">Withdraw from Event</button>
+          <button class="btn btn-danger-quiet" type="submit">Withdraw from Event</button>
         </form>
         {% else %}
-        <a class="btn btn-success" href="{{ url_for('event_signup', id=event.id) }}">Sign Up for Event</a>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('event_signup', id=event.id) }}">Sign Up for Event</a>
         {% endif %}
       </div>
     </div>
   </div>
+  {% if event.description %}
+  <section class="section">
+    <h2>About This Event</h2>
+    <p class="event-description">{{ event.description }}</p>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

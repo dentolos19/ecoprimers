@@ -1,30 +1,19 @@
-{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% block
-title %}Tasks{% endblock %} {% block abody %}
-<div class="container-fluid py-3">
-  <div class="card">
-    {{ list_header("Tasks", len(tasks), url_for("admin_tasks"), search, url_for("admin_tasks_new"), "New Task") }}
-    <div class="list-group list-group-flush">
-      {% for task in tasks %}
-      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-        <div>
-          <h2 class="h5 text-break">{{ task.name }}</h2>
-          <p class="text-body-secondary m-0">
-            <span>
-              <i class="fa-solid fa-gamepad fa-sm" aria-hidden="true"></i>
-              {{ task.points }} pts
-            </span>
-            <span class="mx-1">&bullet;</span>
-            <span>
-              <i class="fa-solid fa-user fa-sm" aria-hidden="true"></i>
-              {{ len(task.players) }} completed
-            </span>
-          </p>
-        </div>
-        {{ row_actions(task.name, url_for("admin_tasks_manage", id=task.id), url_for("admin_tasks_delete",
-        id=task.id)) }}
-      </div>
-      {% else %} {{ empty("No tasks match your search." if search else "No tasks yet.") }} {% endfor %}
+{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% from
+"components/ui.html" import photo, points %} {% block title %}Tasks{% endblock %} {% block abody %} {{
+list_header("Tasks", tasks | length, url_for("admin_tasks"), search, url_for("admin_tasks_new"), "New Task") }}
+<div class="rows">
+  {% for task in tasks %}
+  <div class="row-item">
+    {{ photo(task.image_url, "photo-thumb", "camera") }}
+    <div class="row-text">
+      <h2><a class="stretched-link" href="{{ url_for('admin_tasks_manage', id=task.id) }}">{{ task.name }}</a></h2>
+      <p class="facts">
+        <span>{{ points(task.points) }}</span>
+        <span>Completed by {{ task.players | length }} {{ "member" if task.players | length == 1 else "members" }}</span>
+      </p>
     </div>
+    {{ row_actions(task.name, url_for("admin_tasks_delete", id=task.id)) }}
   </div>
+  {% else %} {{ empty("No Tasks Found" if search else "No Tasks Yet") }} {% endfor %}
 </div>
 {% endblock %}

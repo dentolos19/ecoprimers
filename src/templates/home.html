@@ -1,111 +1,119 @@
-{% extends "base.html" %} {% block body %}
+{% extends "base.html" %} {% from "components/ui.html" import event_row, icon, photo, points %} {% block styles %}
+<link rel="stylesheet" href="{{ static('css/home.css') }}" />
+{% endblock %} {% block body %}
 <!-- Hero -->
-<div class="container-layer h-100">
-  <!-- Background -->
-  <div class="layer el-background"></div>
-
-  <!-- Effect -->
-  <div class="layer el-dots"></div>
-
-  <!-- Content -->
-  <div class="layer d-flex justify-content-center align-items-center">
+<section class="hero">
+  <div class="hero-inner">
     <div>
-      <div class="d-flex justify-content-center">
-        <img style="width: 150px" src="{{ static('icon.png') }}" alt="" />
-      </div>
-      <div class="text-center">
-        <h1 class="mb-3" style="font-size: 3rem">Eco Primers</h1>
-        <p class="lead">Connecting the environment with technology.</p>
+      <h1>Do one green thing today</h1>
+      <p class="lead mb-4">Finish everyday tasks, join events, and swap the points you earn for rewards.</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary btn-lg" href="{{ url_for('signup') }}">Sign Up</a>
+        <a class="btn btn-secondary btn-lg" href="{{ url_for('login') }}">Sign In</a>
       </div>
     </div>
+    <div class="hero-photo">
+      <img
+        src="{{ static('img/eco1.jpg') }}"
+        alt="Volunteers in gloves and safety vests with their hands stacked together"
+        width="1080"
+        height="720"
+      />
+      {% if tasks %} {% set task = tasks[-1] %}
+      <div class="hero-task">
+        {{ photo(task.image_url, "photo-thumb", eager=true) }}
+        <div>
+          <p>{{ task.name }}</p>
+          {{ points(task.points) }}
+        </div>
+      </div>
+      {% endif %}
+    </div>
   </div>
-</div>
+</section>
 
-<div class="el-background-transition" style="height: 50px"></div>
+<div class="page">
+  <!-- How It Works -->
+  <section class="split mt-4">
+    <div>
+      <h2 class="mb-4">How Points Work</h2>
+      <ol class="steps">
+        <li>
+          <h3>Pick a Task</h3>
+          <p class="text-body-secondary">Water a plant, switch off the lights, or pick up litter on a walk.</p>
+        </li>
+        <li>
+          <h3>Send a Photo</h3>
+          <p class="text-body-secondary">An AI model checks it against the task. Each task counts once a day.</p>
+        </li>
+        <li>
+          <h3>Spend Your Points</h3>
+          <p class="text-body-secondary">Swap them for rewards such as a reusable cup or a tote bag.</p>
+        </li>
+      </ol>
+    </div>
+    {% if tasks %}
+    <div class="rows">
+      {% for task in tasks %}
+      <div class="row-item">
+        {{ photo(task.image_url, "photo-thumb") }}
+        <div class="row-text">
+          <h3><a class="stretched-link" href="{{ url_for('tasks_verify', id=task.id) }}">{{ task.name }}</a></h3>
+        </div>
+        {{ points(task.points) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
 
-<div class="container mt-5">
+  <!-- Volunteer Events -->
+  <section class="section">
+    <div class="section-header">
+      <h2>Upcoming Events</h2>
+      <a href="{{ url_for('events') }}">View All Events</a>
+    </div>
+    {% if events %}
+    <div class="rows">{% for event in events %}{{ event_row(event) }}{% endfor %}</div>
+    {% else %}
+    <p class="text-body-secondary">No events are planned right now. New ones appear here.</p>
+    {% endif %}
+  </section>
+
+  <!-- Community -->
+  <section class="section split align-items-center">
+    <img
+      class="photo photo-leaf photo-wide"
+      src="{{ static('img/eco3.jpg') }}"
+      alt="Two volunteers handing out bags at a food table"
+      loading="lazy"
+    />
+    <div>
+      <h2>Compare Notes with Others</h2>
+      <p>Post what worked for you, follow members whose tips you like, and message them to plan your next clean-up.</p>
+      <a class="btn btn-secondary" href="{{ url_for('community') }}">Visit the Community</a>
+    </div>
+  </section>
+
+  <!-- Environmental News -->
+  {% include "components/latest-news.html" %}
+
   <!-- About Us -->
-  <div class="mb-2 text-center">
-    <h2>About Us</h2>
-    <p class="lead">We are an environmental non-profit organization dedicated to making the world a greener place.</p>
-  </div>
-
-  <div class="row g-3">
-    <!-- Volunteer Events -->
-    <div class="col-12 col-md-4">
-      <div class="card h-100">
-        <img class="card-img-top" src="{{ static('img/eco1.jpg') }}" alt="" />
-        <div class="card-body d-flex flex-column">
-          <h3 class="card-title h5">Volunteer Events</h3>
-          <p class="card-text">Join us in creating positive change for the environment through various events.</p>
-          <a class="btn btn-success align-self-end mt-auto" href="{{ url_for('events') }}">Learn More</a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tasks and Rewards -->
-    <div class="col-12 col-md-4">
-      <div class="card h-100">
-        <img class="card-img-top" src="{{ static('img/eco2.jpg') }}" alt="" />
-        <div class="card-body d-flex flex-column">
-          <h3 class="card-title h5">Tasks and Rewards</h3>
-          <p class="card-text">
-            Participate in rewarding activities to help preserve our planet and gain some rewards.
-          </p>
-          <a class="btn btn-success align-self-end mt-auto" href="{{ url_for('tasks') }}">Learn More</a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Connect with Others -->
-    <div class="col-12 col-md-4">
-      <div class="card h-100">
-        <img class="card-img-top" src="{{ static('img/eco3.jpg') }}" alt="" />
-        <div class="card-body d-flex flex-column">
-          <h3 class="card-title h5">Connect with Others</h3>
-          <p class="card-text">Build a network of like-minded individuals passionate about the environment.</p>
-          <a class="btn btn-success align-self-end mt-auto" href="{{ url_for('messaging') }}">Learn More</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Environmental News -->
-<div class="container mt-5">
-  <div class="mb-4 text-center">
-    <h2>Latest Environmental News</h2>
-    <p class="lead">Stay informed about environmental developments.</p>
-  </div>
-
-  {% if articles %}
-  <div class="row g-3">
-    {% for article in articles %}
-    <div class="col-12 col-md-4">{% include "components/article.html" %}</div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <p class="text-body-secondary text-center">News is not available right now. Please check back later.</p>
-  {% endif %}
-
-  <div class="mt-4 text-center">
-    <a class="btn btn-success" href="{{ url_for('news') }}">View All News</a>
-  </div>
-</div>
-
-<!-- Location Map -->
-<div class="mt-5">
-  <div class="text-center">
-    <h2>Our Location</h2>
-    <p class="lead">Find us on the map below.</p>
-  </div>
-  <iframe
-    class="d-block w-100 border-0"
-    style="height: 60vh"
-    loading="lazy"
-    referrerpolicy="no-referrer"
-    src="https://www.openstreetmap.org/export/embed.html?bbox=103.8289%2C1.3601%2C103.8689%2C1.4001&amp;layer=mapnik&amp;marker=1.3801%2C103.8489"
-    title="Our location at Nanyang Polytechnic"
-  ></iframe>
+  <section class="section">
+    <h2>About Eco Primers</h2>
+    <p class="mb-4" style="max-width: 65ch">
+      Eco Primers is a concept for a community that rewards green habits. It shows how small tasks, local events, and
+      shared tips could work together, and it is not a registered organization.
+    </p>
+    <h3>Our Location</h3>
+    <p class="text-body-secondary">Nanyang Polytechnic, Singapore</p>
+    <iframe
+      class="map"
+      loading="lazy"
+      referrerpolicy="no-referrer"
+      src="https://www.openstreetmap.org/export/embed.html?bbox=103.8289%2C1.3601%2C103.8689%2C1.4001&amp;layer=mapnik&amp;marker=1.3801%2C103.8489"
+      title="Map of our location at Nanyang Polytechnic"
+    ></iframe>
+  </section>
 </div>
 {% endblock %}

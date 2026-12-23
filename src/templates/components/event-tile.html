@@ -1,0 +1,16 @@
+{# One upcoming event with its photo. Needs `event` and `user_id`. #} {% from "components/ui.html" import day, icon,
+photo %}
+<article class="tile">
+  <div class="event-photo">
+    {{ photo(event.image_url, "photo-wide photo-leaf", "calendar-event") }} {{ day(event.date) }}
+  </div>
+  <h2><a class="stretched-link text-reset text-decoration-none" href="{{ url_for('event_info', id=event.id) }}">{{ event.title }}</a></h2>
+  <p class="facts text-body-secondary">
+    <span>{{ event.date | full_date }}</span>
+    <span>{{ icon("geo-alt") }}{{ event.location }}</span>
+    <span>{{ icon("people") }}{{ event.attendees | length }} going</span>
+  </p>
+  {% if event.attendees | selectattr("user_id", "equalto", user_id) | list %}
+  <p class="mt-2"><span class="tag">{{ icon("check-lg") }}You Are Going</span></p>
+  {% endif %}
+</article>

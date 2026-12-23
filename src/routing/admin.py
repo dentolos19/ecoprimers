@@ -1,8 +1,10 @@
+from typing import Any
+
 from flask import flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import joinedload
 
 from lib import accounts, storage
-from lib.database import commit, sql
+from lib.database import commit, contains, sql
 from lib.models import (
     Base,
     Event,
@@ -15,11 +17,12 @@ from lib.models import (
 )
 from main import app
 from routing.auth import EMAIL_TAKEN
-from utils import require_admin, text_field
+from utils import birthday_field, parse_date, require_admin, text_field
 
 NAME_LIMIT = 200
 TEXT_LIMIT = 5000
 RETRY = "Please try again."
+OWN_ROLE = "You cannot remove your own administrator role. Ask another administrator."
 
 
 class InvalidForm(ValueError):
@@ -75,9 +78,12 @@ def remove(row: Base, noun: str) -> None:
         flash(f"We could not delete the {noun}. {RETRY}", "danger")
 
 
-def confirm_deletion(noun: str, field: str, label: str, value: str) -> str:
+def confirm_deletion(
+    noun: str, field: str, label: str, value: str, effect: str = ""
+) -> str:
     return render_template(
         "admin/delete.html",
+        effect=effect,
         noun=noun,
         field=field,
         label=label,
@@ -102,17 +108,20 @@ def read_event(event: Event) -> None:
     event.title = required("title", "title")
     event.description = required("description", "description", TEXT_LIMIT)
     event.location = required("location", "location")
-    event.date = required("date", "date", 10)
+    day = parse_date(text_field("date", 10))
+    if day is None:
+        raise InvalidForm("Enter the date.")
+    event.date = day.isoformat()
     event.image_url = uploaded_image(event.image_url)
 
 
 @app.route("/admin/events")
 @require_admin
 def admin_events():
-    search = request.args.get("search", "")
+    search = request.args.get("search", "").strip()
     query = sql.session.query(Event).order_by(Event.date.desc())
     if search:
-        query = query.filter(Event.title.ilike(f"%{search}%"))
+        query = query.filter(contains(Event.title, search))
     return render_template("admin/events.html", events=query.all(), search=search)
 
 
@@ -173,7 +182,9 @@ def admin_events_delete(id):
         remove(event, "event")
         return redirect(url_for("admin_events"))
 
-    return confirm_deletion("event", "title", "Title", event.title)
+    return confirm_deletion(
+        "event", "title", "Title", event.title, "Everyone's sign-ups go with it."
+    )
 
 
 def read_user(user: User) -> None:
@@ -189,17 +200,21 @@ def read_user(user: User) -> None:
         user.email_verified_at = None
     user.name = name
     user.bio = text_field("bio", 1000)
-    user.birthday = text_field("birthday", 10)
-    user.role = UserRole.ADMIN if request.form.get("role") == "admin" else UserRole.USER
+    user.birthday = birthday_field()
+    role = UserRole.ADMIN if request.form.get("role") == "admin" else UserRole.USER
+    if role != user.role and user.id == accounts.require_user().id:
+        # Someone else has to do it, so the platform always keeps an administrator.
+        raise InvalidForm(OWN_ROLE)
+    user.role = role
 
 
 @app.route("/admin/users")
 @require_admin
 def admin_users():
-    search = request.args.get("search", "")
+    search = request.args.get("search", "").strip()
     query = sql.session.query(User).order_by(User.name)
     if search:
-        query = query.filter(User.name.ilike(f"%{search}%"))
+        query = query.filter(contains(User.name, search) | contains(User.email, search))
     return render_template("admin/users.html", users=query.all(), search=search)
 
 
@@ -224,6 +239,22 @@ def admin_users_new():
     return render_template("admin/user.html", form=request.form)
 
 
+def render_user(user: User, form: Any) -> str:
+    return render_template(
+        "admin/user.html",
+        user=user,
+        form=form,
+        attendings=sql.session.query(EventAttendee)
+        .options(joinedload(EventAttendee.event))
+        .filter_by(user_id=user.id)
+        .all(),
+        transactions=sql.session.query(Transaction)
+        .filter_by(user_id=user.id)
+        .order_by(Transaction.created_at.desc())
+        .all(),
+    )
+
+
 @app.route("/admin/users/<id>", methods=["GET", "POST"])
 @require_admin
 def admin_users_manage(id):
@@ -238,25 +269,15 @@ def admin_users_manage(id):
         except InvalidForm as error:
             sql.session.rollback()
             flash(str(error), "danger")
-            return redirect(request.path)
+            return render_user(user, request.form), 400
         if save("user", "updated") and own:
-            # A new address ends the account's other sessions, but not this one.
+            # A new address ends the account's other sessions, but not this one. The new session starts without the
+            # message that `save` left in the old one.
             accounts.sign_in(user)
+            flash("Your account was updated.", "success")
         return redirect(url_for("admin_users"))
 
-    return render_template(
-        "admin/user.html",
-        user=user,
-        form=user,
-        attendings=sql.session.query(EventAttendee)
-        .options(joinedload(EventAttendee.event))
-        .filter_by(user_id=id)
-        .all(),
-        transactions=sql.session.query(Transaction)
-        .filter_by(user_id=id)
-        .order_by(Transaction.created_at.desc())
-        .all(),
-    )
+    return render_user(user, user)
 
 
 @app.route("/admin/users/<id>/delete", methods=["GET", "POST"])
@@ -265,6 +286,9 @@ def admin_users_delete(id):
     user = sql.session.get(User, id)
     if user is None:
         return missing("user", "admin_users")
+    if user.id == accounts.require_user().id:
+        flash("You cannot delete your own account.", "danger")
+        return redirect(url_for("admin_users"))
 
     if request.method == "POST":
         if user.name.strip() != text_field("name", NAME_LIMIT):
@@ -287,12 +311,12 @@ def read_task(task: Task) -> None:
 @app.route("/admin/tasks")
 @require_admin
 def admin_tasks():
-    search = request.args.get("search", "")
+    search = request.args.get("search", "").strip()
     query = (
         sql.session.query(Task).options(joinedload(Task.players)).order_by(Task.name)
     )
     if search:
-        query = query.filter(Task.name.ilike(f"%{search}%"))
+        query = query.filter(contains(Task.name, search))
     return render_template("admin/tasks.html", tasks=query.all(), search=search)
 
 
@@ -362,10 +386,10 @@ def read_product(product: Product) -> None:
 @app.route("/admin/products")
 @require_admin
 def admin_products():
-    search = request.args.get("search", "")
+    search = request.args.get("search", "").strip()
     query = sql.session.query(Product).order_by(Product.name)
     if search:
-        query = query.filter(Product.name.ilike(f"%{search}%"))
+        query = query.filter(contains(Product.name, search))
     return render_template("admin/products.html", products=query.all(), search=search)
 
 
@@ -461,4 +485,10 @@ def admin_transactions_delete(id):
         remove(transaction, "transaction")
         return redirect(url_for("admin_transactions"))
 
-    return confirm_deletion("transaction", "id", "ID", transaction.id)
+    return confirm_deletion(
+        "transaction",
+        "id",
+        "ID",
+        transaction.id,
+        "The member's points stay as they are.",
+    )

@@ -1,83 +1,65 @@
-{% extends "base.html" %} {% block title %}Events{% endblock %} {% block body %} {% set filters = request.args %}
-<div class="container-fluid my-4">
-  <h1 class="h3 mb-4">Events</h1>
-  <form class="row g-4" method="get" action="{{ url_for('events') }}">
-    <!-- Filters -->
-    <div class="col-md-3">
-      <h2 class="h5 mb-3">Filters</h2>
-      <div class="mb-3">
-        <label class="form-label" for="fromDate">Start Date</label>
-        <input id="fromDate" class="form-control" type="date" name="fromDate" value="{{ filters.get('fromDate', '') }}" />
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="toDate">End Date</label>
-        <input id="toDate" class="form-control" type="date" name="toDate" value="{{ filters.get('toDate', '') }}" />
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="location">Location</label>
-        <select id="location" class="form-select" name="location">
-          <option value="">All Locations</option>
-          {% for location in locations %}
-          <option value="{{ location }}" {% if filters.get("location") == location %}selected{% endif %}>{{ location }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <button class="btn btn-success w-100" type="submit">Apply Filters</button>
+{% extends "base.html" %} {% from "components/ui.html" import empty, event_row, icon %} {% block title %}Events{%
+endblock %} {% block body %} {% set filters = request.args %}
+<div class="page">
+  <div class="page-header"><h1>Events</h1></div>
+
+  <!-- Search and Filters -->
+  <form class="filters" method="get" action="{{ url_for('events') }}" role="search">
+    <div class="d-flex gap-2">
+      <input
+        class="form-control"
+        type="search"
+        name="search"
+        placeholder="Search events"
+        aria-label="Search Events"
+        value="{{ filters.get('search', '') }}"
+      />
+      <button class="btn btn-primary" type="submit">Search</button>
     </div>
-
-    <div class="col-md-9">
-      <!-- Search Bar -->
-      <div class="input-group mb-4">
-        <input
-          class="form-control"
-          type="search"
-          name="search"
-          placeholder="Search events"
-          aria-label="Search Events"
-          value="{{ filters.get('search', '') }}"
-        />
-        <button class="btn btn-secondary" type="submit" aria-label="Search">
-          <i class="bi bi-search" aria-hidden="true"></i>
-        </button>
-      </div>
-
-      <!-- Event Cards Grid -->
-      {% if events %}
-      <div class="row row-cols-1 row-cols-md-2 g-4">
-        {% for event in events %}
-        <div class="col">
-          <article class="card h-100 shadow-sm">
-            <img
-              class="card-img-top object-fit-cover"
-              src="{{ event.image_url or static('img/placeholder.png') }}"
-              alt=""
-              loading="lazy"
-              style="height: 300px"
-            />
-            <div class="card-body">
-              <h2 class="card-title h5">
-                <a class="stretched-link text-reset text-decoration-none" href="{{ url_for('event_info', id=event.id) }}"
-                  >{{ event.title }}</a
-                >
-              </h2>
-              <p class="card-text">{{ event.description or "" }}</p>
-              <p class="card-text"><strong>Attendees:</strong> {{ len(event.attendees) }}</p>
-              <p class="card-text">
-                <small class="text-body-secondary">{{ event.date }} at {{ event.location }}</small>
-              </p>
-            </div>
-          </article>
+    <details {% if filters.get("fromDate") or filters.get("toDate") or filters.get("location") %}open{% endif %}>
+      <summary>Filter by Date or Location</summary>
+      <div class="filter-fields">
+        <div>
+          <label class="form-label" for="fromDate">From</label>
+          <input id="fromDate" class="form-control" type="date" name="fromDate" value="{{ filters.get('fromDate', '') }}" />
         </div>
-        {% endfor %}
+        <div>
+          <label class="form-label" for="toDate">To</label>
+          <input id="toDate" class="form-control" type="date" name="toDate" value="{{ filters.get('toDate', '') }}" />
+        </div>
+        <div>
+          <label class="form-label" for="location">Location</label>
+          <select id="location" class="form-select" name="location">
+            <option value="">All Locations</option>
+            {% for location in locations %}
+            <option value="{{ location }}" {% if filters.get("location") == location %}selected{% endif %}>{{ location }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-secondary" type="submit">Apply Filters</button>
       </div>
-      {% elif filters %}
-      <div class="alert alert-info" role="status">
-        No events match these filters. <a class="alert-link" href="{{ url_for('events') }}">Clear Filters</a>
-      </div>
-      {% else %}
-      <div class="alert alert-info" role="status">No events yet. Check back soon.</div>
-      {% endif %}
-    </div>
+    </details>
   </form>
+
+  {% if not upcoming and not past %} {% if filtered %} {{ empty("No Events Found", "Nothing matches this search. Try
+  fewer filters.", url_for("events"), "Clear Filters") }} {% else %} {{ empty("No Events Yet", "New events appear here.")
+  }} {% endif %} {% endif %}
+
+  <!-- Upcoming Events -->
+  {% if upcoming %}
+  <div class="tile-grid event-grid">
+    {% for event in upcoming %}{% include "components/event-tile.html" %}{% endfor %}
+  </div>
+  {% elif past %}
+  <p class="text-body-secondary">No upcoming events{{ " match this search" if filtered else " right now" }}.</p>
+  {% endif %}
+
+  <!-- Past Events -->
+  {% if past %}
+  <section class="section">
+    <div class="section-header"><h2>Past Events</h2></div>
+    <div class="rows">{% for event in past %}{{ event_row(event, past=true) }}{% endfor %}</div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

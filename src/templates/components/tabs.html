@@ -1,0 +1,13 @@
+{# The main destinations on small screens, where the top bar has no room for them. #}
+<nav class="tabbar d-lg-none" aria-label="Tabs">
+  {% set path = request.path %} {% set messages = path.startswith("/community/messages") or path ==
+  "/community/search-results" %} {% for route, icon, label, current in [ ("home", "house", "Home", path in ("/",
+  "/home")), ("tasks", "camera", "Tasks", path.startswith(url_for("tasks"))), ("events", "calendar-event", "Events",
+  path.startswith("/event")), ("community", "people", "Community", path.startswith("/community") and not messages),
+  ("messaging", "chat-dots", "Messages", messages), ] %}
+  <a href="{{ url_for(route) }}" {% if current %}aria-current="page"{% endif %}>
+    <i class="bi bi-{{ icon }}{{ '-fill' if current }}" aria-hidden="true"></i>
+    {{ label }}
+  </a>
+  {% endfor %}
+</nav>

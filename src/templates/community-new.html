@@ -1,18 +1,9 @@
 {% extends "base.html" %} {% from "components/forms.html" import actions, area, image %} {% block title %}New Post{%
 endblock %} {% block body %}
-<div class="d-flex justify-content-center container my-4">
-  <form
-    class="card w-100 shadow"
-    style="max-width: 600px"
-    method="post"
-    action="{{ url_for('community_post') }}"
-    enctype="multipart/form-data"
-  >
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h5 m-0 text-center">New Post</h1>
-      {{ area("content", "Content", content, placeholder="What's on your mind?", maxlength=5000) }} {{ image() }} {{
-      actions(url_for("community"), "Post") }}
-    </div>
+<div class="page page-narrow">
+  <form class="form-card" method="post" action="{{ url_for('community_post') }}" enctype="multipart/form-data">
+    <h1>New Post</h1>
+    {{ area("content", "What Did You Do?", content, maxlength=5000, placeholder="Share a finished task or a tip.") }} {{ image() }} {{ actions(url_for("community"), "Post", pending="Posting…") }}
   </form>
 </div>
 {% endblock %}

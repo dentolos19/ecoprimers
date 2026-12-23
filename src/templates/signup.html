@@ -1,13 +1,18 @@
-{% extends "base.html" %} {% from "components/auth.html" import card, google %} {% from "components/forms.html" import
-area, field %} {% block title %}Sign Up{% endblock %} {% block body %} {% call card("Sign Up") %}
+{% extends "base.html" %} {% from "components/auth.html" import card, google with context %} {% from "components/forms.html" import
+area, field, password %} {% block title %}Sign Up{% endblock %} {% block body %} {% call card("Sign Up") %}
 <form class="vstack gap-3" method="post" action="{{ url_for('signup') }}">
-  {{ field("email", "Email", form.email, type="email", autocomplete="email", maxlength=254) }} {{ field("name", "Name",
-  form.name, autocomplete="name", maxlength=100) }} {{ field("password", "Password", type="password",
-  autocomplete="new-password", minlength=8, maxlength=200, hint=password_rule) }} {{ area("bio", "Bio", form.bio,
-  required=false, rows=3, maxlength=1000) }} {{ field("birthday", "Birthday", form.birthday, type="date",
-  required=false, autocomplete="bday", max=current_date) }}
-  <button class="btn btn-success w-100" type="submit">Sign Up</button>
+  {{ field("name", "Name", form.name, autocomplete="name", maxlength=100, hint="Other members see this.") }} {{
+  field("email", "Email", form.email, type="email", autocomplete="email", maxlength=254) }} {{ password("password",
+  "Password", autocomplete="new-password", minlength=8, maxlength=200, hint=password_rule) }}
+  <details {% if form.bio or form.birthday %}open{% endif %}>
+    <summary>Add a Bio or Birthday</summary>
+    <div class="vstack gap-3 pt-2">
+      {{ area("bio", "Bio", form.bio, required=false, rows=3, maxlength=1000) }} {{ field("birthday", "Birthday",
+      form.birthday, type="date", required=false, autocomplete="bday", max=current_date, hint="Only you can see this.") }}
+    </div>
+  </details>
+  <button class="btn btn-primary w-100" type="submit" data-pending-label="Signing Up…">Sign Up</button>
 </form>
 {{ google("Sign Up with Google") }}
-<p class="m-0 text-center">Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>
+<p class="text-center">Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>
 {% endcall %} {% endblock %}

@@ -1,10 +1,11 @@
 import unittest
+from datetime import UTC, datetime
 from unittest.mock import patch
 
-from support import AppTestCase
+from support import AppTestCase, FakeLimiter, limiters
 
 from lib import socket
-from lib.models import Message, User
+from lib.models import Message, Rooms, User
 from main import app
 
 
@@ -85,6 +86,49 @@ class MessageAccessTests(AppTestCase):
     def test_unknown_member_is_not_found(self):
         response = self.browser("alice").get("/community/messages/nobody")
         self.assertEqual(response.status_code, 404)
+
+    def test_the_list_shows_the_latest_visible_message_and_writes_nothing(self):
+        self.add(
+            Message(
+                sender_id="bob",
+                receiver_id="alice",
+                message="newest",
+                created_at=datetime(2999, 1, 1, tzinfo=UTC),
+            ),
+            Message(
+                sender_id="bob",
+                receiver_id="alice",
+                message="deleted",
+                is_visible=False,
+                created_at=datetime(2999, 1, 2, tzinfo=UTC),
+            ),
+        )
+        page = self.browser("alice").get("/community/messages").text
+        self.assertIn("newest", page)
+        for text in ("deleted</span>", ">one<", ">two<"):
+            self.assertNotIn(text, page)
+        self.browser("alice").get("/community/messages/carol")
+        self.db.rollback()
+        self.assertEqual(self.db.query(Rooms).count(), 0)
+
+    def test_search_takes_long_text_and_symbols_literally(self):
+        browser = self.browser("alice")
+        for query, found in (("ON", True), ("%", False), ("o" * 200, False)):
+            with self.subTest(query=query):
+                page = browser.get(
+                    "/community/search-results", query_string={"search_query": query}
+                ).text
+                self.assertEqual("/community/messages/bob" in page, found)
+
+    def test_sending_is_limited(self):
+        browser = self.browser(
+            "alice", **limiters(PUBLISH_LIMIT=FakeLimiter(allowed=False))
+        )
+        response = browser.post(
+            "/api/messages", json={"receiver_id": "bob", "content": "hello"}
+        )
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(self.db.query(Message).count(), 2)
 
 
 class SocketTests(AppTestCase):

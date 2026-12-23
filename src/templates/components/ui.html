@@ -1,0 +1,76 @@
+{# Small parts shared by every page. #}
+{% macro icon(name) %}<i class="bi bi-{{ name }}" aria-hidden="true"></i>{% endmacro %}
+
+{% macro avatar(name, large=false) %}
+<span class="avatar {{ 'avatar-large' if large }}" aria-hidden="true">{{ name | initials }}</span>
+{% endmacro %}
+
+{% macro points(amount) %}<span class="points">{{ amount | number }}<span class="visually-hidden"> points</span></span>{% endmacro %}
+
+{# A picture, or a leaf-colored area with an icon when there is none. #}
+{% macro photo(url, class="", icon_name="tree", alt="", eager=false) %}
+{% if url %}
+<img
+  class="photo {{ class }}"
+  src="{{ url }}"
+  alt="{{ alt }}"
+  {% if not eager %}loading="lazy"{% endif %}
+  referrerpolicy="no-referrer"
+/>
+{% else %}
+<span class="photo {{ class }}">{{ icon(icon_name) }}</span>
+{% endif %}
+{% endmacro %}
+
+{% macro day(value, past=false) %}
+{% set date = value | as_date %}
+{% if date %}
+<span class="day {{ 'day-past' if past }}" aria-hidden="true"><b>{{ date.day }}</b><small>{{ date.strftime("%b") }}</small></span>
+{% endif %}
+{% endmacro %}
+
+{% macro empty(title, text="", href=none, label=none) %}
+<div class="empty">
+  <h2>{{ title }}</h2>
+  {% if text %}
+  <p>{{ text }}</p>
+  {% endif %} {% if href %}
+  <a class="btn btn-secondary" href="{{ href }}">{{ label }}</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# A member's points and how far the next reward is. Needs the `Product` they are saving for, or none. #}
+{% macro balance(amount, goal) %}
+<section class="balance" aria-label="Your Points">
+  <div>
+    <p>Your points</p>
+    <p class="figure-number">{{ amount | number }}</p>
+  </div>
+  {% if goal %}
+  <div>
+    <p>{{ (goal.points - amount) | number }} more for <a href="{{ url_for('rewards') }}">{{ goal.name }}</a></p>
+    <div class="meter" aria-hidden="true"><span style="width: {{ (100 * amount / goal.points) | round(1) }}%"></span></div>
+  </div>
+  {% elif request.path != url_for("rewards") %}
+  <p><a href="{{ url_for('rewards') }}">See what your points can get you</a></p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro event_row(event, attending=false, past=false, heading="h3") %}
+<article class="row-item">
+  {{ day(event.date, past) }}
+  <div class="row-text">
+    <{{ heading }}><a class="stretched-link" href="{{ url_for('event_info', id=event.id) }}">{{ event.title }}</a></{{ heading }}>
+    <p class="facts">
+      <span>{{ event.date | full_date }}</span>
+      <span>{{ icon("geo-alt") }}{{ event.location }}</span>
+      <span>{{ icon("people") }}{{ event.attendees | length }} {{ "went" if past else "going" }}</span>
+    </p>
+  </div>
+  {% if attending %}
+  <span class="tag">{{ icon("check-lg") }}Going</span>
+  {% endif %}
+</article>
+{% endmacro %}

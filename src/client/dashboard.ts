@@ -1,5 +1,5 @@
 import { renderMarkdown } from "./markdown";
-import { errorMessage, humanizeMonthYear, styleCharts } from "./utils";
+import { drawForTheme, errorMessage, formatMonth, styleCharts, themeValue } from "./utils";
 
 type Month = { month: string; count: number };
 type Analysis = {
@@ -12,6 +12,7 @@ type Analysis = {
   monthlyTransactions: Month[];
 };
 
+const totals = ["totalUsers", "totalEvents", "totalPosts", "totalProducts"] as const;
 const analysisError = document.querySelector<HTMLElement>("#analysis-error");
 const recommendations = document.querySelector<HTMLFormElement>("#recommendations");
 const recommendationOutput = document.querySelector<HTMLElement>("#recommendations-output");
@@ -25,14 +26,45 @@ function setText(id: string, value: number | string) {
 function drawChart(id: string, rows: Month[], label: string) {
   const canvas = document.querySelector<HTMLCanvasElement>(`#${id}`);
   if (!canvas) return;
+  Chart.getChart(canvas)?.destroy();
   new Chart(canvas, {
-    type: "line",
+    type: "bar",
     data: {
-      labels: rows.map((row) => humanizeMonthYear(row.month)),
-      datasets: [{ label, data: rows.map((row) => row.count) }],
+      labels: rows.map((row) => formatMonth(row.month)),
+      datasets: [
+        {
+          label,
+          data: rows.map((row) => row.count),
+          backgroundColor: themeValue("--chart-earned"),
+          maxBarThickness: 24,
+        },
+      ],
     },
-    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+    options: { scales: { y: { beginAtZero: true, border: { display: false }, ticks: { precision: 0 } } } },
   });
+}
+
+/** Fills the table that shows the charts' numbers. */
+function showTable(data: Analysis) {
+  const details = document.querySelector<HTMLElement>("#analysis-details");
+  const body = details?.querySelector("tbody");
+  if (!details || !body) return;
+  const rows = data.monthlyUsers.map(({ month, count }, index) => {
+    const row = document.createElement("tr");
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.className = "fw-normal";
+    name.textContent = formatMonth(month, true);
+    row.appendChild(name);
+    for (const value of [count, data.monthlySignups[index].count, data.monthlyTransactions[index].count]) {
+      const cell = row.insertCell();
+      cell.className = "text-end";
+      cell.textContent = String(value);
+    }
+    return row;
+  });
+  body.replaceChildren(...rows);
+  details.hidden = false;
 }
 
 async function loadAnalysis() {
@@ -41,18 +73,17 @@ async function loadAnalysis() {
     const response = await fetch("/api/analysis");
     if (!response.ok) throw new Error(`Could not load analysis: ${response.status}`);
     const data: Analysis = await response.json();
-    setText("activeUsers", data.totalUsers);
-    setText("platformEvents", data.totalEvents);
-    setText("communityPosts", data.totalPosts);
-    setText("rewardProducts", data.totalProducts);
-
-    styleCharts();
-    drawChart("monthlyUsers", data.monthlyUsers, "Users per Month");
-    drawChart("monthlySignups", data.monthlySignups, "Sign-Ups per Month");
-    drawChart("monthlyTransactions", data.monthlyTransactions, "Transactions per Month");
+    for (const total of totals) setText(total, data[total]);
+    showTable(data);
+    drawForTheme(() => {
+      styleCharts();
+      drawChart("monthlyUsers", data.monthlyUsers, "New users");
+      drawChart("monthlySignups", data.monthlySignups, "Event sign-ups");
+      drawChart("monthlyTransactions", data.monthlyTransactions, "Transactions");
+    });
   } catch (error) {
     console.error(error);
-    for (const id of ["activeUsers", "platformEvents", "communityPosts", "rewardProducts"]) setText(id, "–");
+    for (const total of totals) setText(total, "–");
     if (analysisError) analysisError.hidden = false;
   }
 }

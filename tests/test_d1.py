@@ -1,16 +1,17 @@
 import sqlite3
 import sys
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, exc, literal, select
 from sqlalchemy.orm import Session
 
 from lib import d1
-from lib.database import guard
-from lib.models import Product, User
+from lib.database import add_once, contains, guard
+from lib.models import Message, Post, PostLike, Product, User
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -146,6 +147,43 @@ class D1Tests(unittest.TestCase):
         self.session.commit()
         self.assertTrue(self.binding.batches[-1][0].startswith("SELECT json(CASE WHEN"))
         self.assertEqual(self.session.get_one(Product, "cup").stock, 0)
+
+    def test_a_row_is_added_once_within_and_across_batches(self):
+        self.session.add(Post(id="post", user_id="alice", content="hi", shares=0))
+        self.session.commit()
+        for _ in range(2):
+            for _ in range(2):
+                add_once(self.session, PostLike, post_id="post", user_id="alice")
+            self.session.commit()
+        like = self.session.query(PostLike).one()
+        self.assertEqual((like.post_id, like.user_id), ("post", "alice"))
+        self.assertIsNotNone(like.created_at.tzinfo)
+
+    def test_text_search_does_not_use_like(self):
+        for text, found in (("LIC", 1), ("%", 0), ("a" * 100, 0)):
+            query = self.session.query(User).filter(contains(User.name, text))
+            self.assertNotIn("LIKE", str(query))
+            self.assertEqual(query.count(), found)
+
+    def test_the_latest_message_of_each_conversation(self):
+        from routing.messaging import latest_messages
+
+        self.session.add(User(id="bob", email="b@example.test", name="B", password="-"))
+        self.session.flush()
+        for day, text in ((2, "newest"), (1, "oldest")):
+            self.session.add(
+                Message(
+                    sender_id="bob",
+                    receiver_id="alice",
+                    message=text,
+                    created_at=datetime(2026, 1, day, tzinfo=UTC),
+                )
+            )
+        self.session.commit()
+        with patch("routing.messaging.sql", SimpleNamespace(session=self.session)):
+            latest = latest_messages("alice")
+        self.assertEqual(latest["bob"].message, "newest")
+        self.assertEqual(latest["bob"].sent_at, datetime(2026, 1, 2, tzinfo=UTC))
 
     def test_constraint_errors_surface_at_commit(self):
         self.session.add(User(email="alice@example.test", name="Copy", password="-"))

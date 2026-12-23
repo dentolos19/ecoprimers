@@ -1,7 +1,7 @@
 {# Form fields with a visible label, an optional hint, and the right attributes. Extra arguments become attributes. #}
 {% macro label(name, text, required) %}
 <label class="form-label" for="{{ name }}"
-  >{{ text }}{% if not required %} <span class="text-body-secondary">(Optional)</span>{% endif %}</label
+  >{{ text }}{% if not required %} <span class="text-body-secondary fw-normal">(Optional)</span>{% endif %}</label
 >
 {% endmacro %}
 
@@ -26,7 +26,29 @@
 </div>
 {% endmacro %}
 
-{% macro area(name, text, value="", required=true, rows=4) %}
+{# A password with a button that shows it. `base.ts` runs the button. #}
+{% macro password(name, text, hint=none) %}
+<div>
+  {{ label(name, text, true) }}
+  <div class="password">
+    <input
+      class="form-control"
+      type="password"
+      id="{{ name }}"
+      name="{{ name }}"
+      required
+      {% if hint %}aria-describedby="{{ name }}-hint"{% endif %}
+      {{ kwargs | xmlattr }} {# nosemgrep: generic.html-templates.security.unquoted-attribute-var.unquoted-attribute-var -- xmlattr quotes and escapes #}
+    />
+    <button class="btn btn-quiet" type="button" data-show-password="{{ name }}" aria-label="Show Password" hidden>
+      Show
+    </button>
+  </div>
+  {{ hint_text(name, hint) }}
+</div>
+{% endmacro %}
+
+{% macro area(name, text, value="", required=true, rows=4, hint=none) %}
 <div>
   {{ label(name, text, required) }}
   <textarea
@@ -35,32 +57,38 @@
     name="{{ name }}"
     rows="{{ rows }}"
     {% if required %}required{% endif %}
+    {% if hint %}aria-describedby="{{ name }}-hint"{% endif %}
     {{ kwargs | xmlattr }} {# nosemgrep: generic.html-templates.security.unquoted-attribute-var.unquoted-attribute-var -- xmlattr quotes and escapes #}
   >{{ "\n" }}{{ value if value is not none }}</textarea>
+  {{ hint_text(name, hint) }}
 </div>
 {% endmacro %}
 
-{% macro image(text="Image", current=none, alt="", required=false) %}
+{# An area to choose or drop a photo on. `base.ts` shows a preview and checks the type and size. #}
+{% macro image(text="Photo", current=none, alt="", required=false) %}
 <div>
-  {{ label("image", text, required) }} {% if current %}
-  <img class="img-fluid mb-2 w-100 rounded" src="{{ current }}" alt="{{ alt }}" />
-  {% endif %}
-  <input
-    class="form-control"
-    type="file"
-    id="image"
-    name="image"
-    accept="image/png,image/jpeg,image/gif"
-    aria-describedby="image-hint"
-    {% if required %}required{% endif %}
-  />
-  {{ hint_text("image", "PNG, JPEG, or GIF, up to 8 MB.") }}
+  {{ label("image", text, required) }}
+  <div class="upload" data-upload>
+    <img src="{{ current or '' }}" alt="{{ alt }}" {% if not current %}hidden{% endif %} />
+    <i class="bi bi-camera" aria-hidden="true" {% if current %}hidden{% endif %}></i>
+    <span class="upload-name">{{ "Replace the Photo" if current else "Choose a Photo" }}</span>
+    <span id="image-hint" class="form-text m-0">PNG, JPEG, or GIF, up to 8 MB.</span>
+    <input
+      type="file"
+      id="image"
+      name="image"
+      accept="image/png,image/jpeg,image/gif"
+      aria-describedby="image-hint image-error"
+      {% if required %}required{% endif %}
+    />
+  </div>
+  <div id="image-error" class="invalid-feedback d-block" role="alert"></div>
 </div>
 {% endmacro %}
 
-{% macro actions(cancel, submit, style="primary") %}
-<div class="d-flex justify-content-end mt-4 gap-2">
+{% macro actions(cancel, submit, style="primary", pending="") %}
+<div class="form-actions">
   <a class="btn btn-secondary" href="{{ cancel }}">Cancel</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
-  <button class="btn btn-{{ style }}" type="submit">{{ submit }}</button>
+  <button class="btn btn-{{ style }}" type="submit" {% if pending %}data-pending-label="{{ pending }}"{% endif %}>{{ submit }}</button>
 </div>
 {% endmacro %}

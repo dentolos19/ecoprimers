@@ -1,15 +1,14 @@
 <!-- Asks before a form with `data-confirm` is submitted. See `src/client/base.ts`. -->
 <div id="confirm" class="modal fade" tabindex="-1" aria-labelledby="confirm-title" aria-describedby="confirm-message">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
     <div class="modal-content">
-      <div class="modal-header">
-        <h2 id="confirm-title" class="modal-title h5"></h2>
-        <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div id="confirm-message" class="modal-body"></div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
-        <button id="confirm-action" class="btn btn-danger" type="button"></button>
+      <div class="modal-body vstack gap-2 p-4">
+        <h2 id="confirm-title" class="h4 m-0"></h2>
+        <p id="confirm-message" class="m-0"></p>
+        <div class="form-actions mt-3">
+          <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+          <button id="confirm-action" class="btn btn-danger" type="button"></button>
+        </div>
       </div>
     </div>
   </div>

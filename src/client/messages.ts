@@ -33,37 +33,63 @@ function isMessage(value: unknown): value is Message {
   );
 }
 
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+/** Builds the button that deletes a sent message. `base.ts` asks for confirmation before it submits. */
+function createDeletion(message: Message): HTMLFormElement {
+  const deletion = document.createElement("form");
+  deletion.method = "post";
+  deletion.action = `/community/messages/${encodeURIComponent(message.receiver_id)}/${encodeURIComponent(message.id)}`;
+  deletion.dataset.confirm = "It disappears for both of you. You can restore it from Deleted Messages.";
+  deletion.dataset.confirmTitle = "Delete Message?";
+  deletion.dataset.confirmAction = "Delete";
+  const button = document.createElement("button");
+  button.type = "submit";
+  button.className = "btn btn-quiet";
+  button.ariaLabel = "Delete Message";
+  const icon = document.createElement("i");
+  icon.className = "bi bi-trash3";
+  icon.ariaHidden = "true";
+  button.appendChild(icon);
+  deletion.appendChild(button);
+  return deletion;
+}
+
 function createMessage(message: Message): HTMLElement {
   const sent = message.sender_id === senderId;
-  const card = document.createElement("article");
-  card.className = `message card ${sent ? "you" : ""}`;
-  card.id = message.id;
-  card.dataset.createdAt = message.created_at;
-  const body = document.createElement("div");
-  body.className = "card-body p-3";
+  const element = document.createElement("article");
+  element.className = `message ${sent ? "you" : ""}`;
+  element.id = message.id;
+  element.dataset.createdAt = message.created_at;
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
   const content = document.createElement("div");
-  content.className = "card-text";
+  content.className = "markdown";
   content.innerHTML = renderMarkdown(message.message);
-  body.appendChild(content);
+  const time = document.createElement("time");
+  time.dateTime = message.created_at;
+  time.textContent = timeFormat.format(new Date(message.created_at));
+  bubble.append(content, time);
+  element.appendChild(bubble);
+  if (sent) element.appendChild(createDeletion(message));
+  return element;
+}
 
-  if (sent) {
-    // `base.ts` asks for confirmation before it submits.
-    const deletion = document.createElement("form");
-    deletion.method = "post";
-    deletion.action = `/community/messages/${encodeURIComponent(message.receiver_id)}/${encodeURIComponent(message.id)}`;
-    deletion.className = "text-end mt-2";
-    deletion.dataset.confirm = "It disappears for both of you. You can restore it from Deleted Messages.";
-    deletion.dataset.confirmTitle = "Delete Message?";
-    deletion.dataset.confirmAction = "Delete";
-    const button = document.createElement("button");
-    button.type = "submit";
-    button.className = "btn btn-danger btn-sm";
-    button.textContent = "Delete";
-    deletion.appendChild(button);
-    body.appendChild(deletion);
-  }
-  card.appendChild(body);
-  return card;
+/** Puts a date above the first message of each day. */
+function showDays() {
+  if (!space) return;
+  space.querySelectorAll(".message-day").forEach((element) => element.remove());
+  let previous = "";
+  space.querySelectorAll<HTMLElement>(".message").forEach((element) => {
+    const day = dayFormat.format(new Date(element.dataset.createdAt ?? ""));
+    if (day === previous) return;
+    previous = day;
+    const label = document.createElement("p");
+    label.className = "message-day";
+    label.textContent = day;
+    element.before(label);
+  });
 }
 
 /** Adds, keeps, or removes messages so the conversation stays complete and in order. */
@@ -71,9 +97,13 @@ function showMessages(messages: Message[]) {
   if (!space) return;
   const atBottom = space.scrollHeight - space.scrollTop - space.clientHeight < 80;
   let added = false;
+  let removed = false;
   for (const message of messages) {
     const existing = document.getElementById(message.id);
-    if (!message.is_visible) existing?.remove();
+    if (!message.is_visible && existing) {
+      existing.remove();
+      removed = true;
+    }
     if (!message.is_visible || existing) continue;
     const later = [...space.children].find(
       (element) => element instanceof HTMLElement && (element.dataset.createdAt ?? "") > message.created_at,
@@ -81,6 +111,7 @@ function showMessages(messages: Message[]) {
     space.insertBefore(createMessage(message), later ?? null);
     added = true;
   }
+  if (added || removed) showDays();
   if (added && atBottom) space.scrollTop = space.scrollHeight;
   showStatus(space.childElementCount ? "" : "No messages yet. Say hello.");
 }

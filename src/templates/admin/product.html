@@ -1,15 +1,14 @@
 {% extends "admin/base.html" %} {% from "components/forms.html" import actions, area, field, image %} {% block title %}{{
 "Manage Product" if product else "New Product" }}{% endblock %} {% block abody %}
-<div class="d-flex justify-content-center container py-3">
-  <form class="card w-100" style="max-width: 500px" method="post" enctype="multipart/form-data">
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h5 m-0 text-center">{{ "Manage Product" if product else "New Product" }}</h1>
-      {{ field("name", "Name", form.name, maxlength=200) }} {{ area("description", "Description", form.description,
-      maxlength=5000) }} {{ field("points", "Points", form.points or 0, type="number", min=0, step=1) }} {{
-      field("stock", "Stock", form.stock or 0, type="number", min=0, step=1) }} {{ image(current=product.image_url if
-      product else none, alt="Current image") }} {{ actions(url_for("admin_products"), "Save Changes" if product else
-      "Create") }}
-    </div>
-  </form>
-</div>
+<form class="form-card page-narrow" method="post" enctype="multipart/form-data">
+  <h1>{{ "Manage Product" if product else "New Product" }}</h1>
+  {{ field("name", "Name", form.name, maxlength=200) }} {{ area("description", "Description", form.description,
+  maxlength=5000) }}
+  <div class="field-pair">
+    {{ field("points", "Price in Points", form.points or 0, type="number", min=0, step=1) }} {{ field("stock", "In Stock",
+    form.stock or 0, type="number", min=0, step=1) }}
+  </div>
+  {{ image(current=product.image_url if product else none, alt="Current photo") }} {{ actions(url_for("admin_products"),
+  "Save Changes" if product else "Create") }}
+</form>
 {% endblock %}

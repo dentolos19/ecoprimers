@@ -1,39 +1,44 @@
 {% extends "admin/base.html" %} {% from "components/admin.html" import empty, panel, panel_row %} {% from
-"components/forms.html" import actions, area, field %} {% block title %}{{ "Manage User" if user else "New User" }}{%
-endblock %} {% block abody %} {% set role = user.role.value if user else form.role %}
-<div class="{{ 'split' if user else 'd-flex justify-content-center' }} container-fluid py-3">
-  <form class="card w-100" style="max-width: 600px" method="post">
-    <div class="card-body vstack gap-3">
-      <div class="d-flex justify-content-between align-items-center">
-        <h1 class="card-title h5 m-0">{{ "Manage User" if user else "New User" }}</h1>
-        {% if user %}
-        <a class="btn btn-sm btn-secondary" href="{{ url_for('profile_other', id=user.id) }}">View Profile</a>
-        {% endif %}
-      </div>
-      {{ field("name", "Name", form.name, autocomplete="off", maxlength=100) }} {{ field("email", "Email", form.email,
-      type="email", autocomplete="off", maxlength=254) }} {% if not user %} {{ field("password", "Password",
-      type="password", autocomplete="new-password", minlength=8, maxlength=200, hint=password_rule) }} {% endif %} {{
-      area("bio", "Bio", form.bio, required=false, maxlength=1000) }} {{ field("birthday", "Birthday", form.birthday,
-      type="date", required=false, max=current_date) }}
-      <div>
-        <label class="form-label" for="role">Role</label>
-        <select id="role" class="form-select" name="role">
-          <option value="user">User</option>
-          <option value="admin" {% if role == "admin" %}selected{% endif %}>Admin</option>
-        </select>
-      </div>
-      {{ actions(url_for("admin_users"), "Save Changes" if user else "Create") }}
+"components/forms.html" import actions, area, field, password %} {% block title %}{{ "Manage User" if user else "New
+User" }}{% endblock %} {% block abody %} {% set role = user.role.value if user and form is sameas user else form.role %} {% set own = user and user.id ==
+user_id %}
+<div class="{{ 'split' if user }}">
+  <form class="form-card page-narrow" method="post">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h1>{{ "Manage User" if user else "New User" }}</h1>
+      {% if user %}
+      <a class="btn btn-sm btn-secondary" href="{{ url_for('profile_other', id=user.id) }}">View Profile</a>
+      {% endif %}
     </div>
+    {{ field("name", "Name", form.name, autocomplete="off", maxlength=100) }} {{ field("email", "Email", form.email,
+    type="email", autocomplete="off", maxlength=254) }} {% if not user %} {{ password("password", "Password",
+    autocomplete="new-password", minlength=8, maxlength=200, hint=password_rule) }} {% endif %} {{ area("bio", "Bio",
+    form.bio, required=false, maxlength=1000) }} {{ field("birthday", "Birthday", form.birthday, type="date",
+    required=false, max=current_date) }}
+    <div>
+      <label class="form-label" for="role">Role</label>
+      <select id="role" class="form-select" name="role" aria-describedby="role-hint">
+        {% if not own %}
+        <option value="user">User</option>
+        {% endif %}
+        <option value="admin" {% if role == "admin" %}selected{% endif %}>Admin</option>
+      </select>
+      <div id="role-hint" class="form-text">
+        {{ "Only another administrator can change your role." if own else "Admins can manage everything on the platform." }}
+      </div>
+    </div>
+    {{ actions(url_for("admin_users"), "Save Changes" if user else "Create") }}
   </form>
 
   {% if user %}
-  <div class="vstack gap-2">
-    {% call panel("Events", len(attendings)) %} {% for attending in attendings %} {{ panel_row(attending.event.title,
-    "Signed up on " ~ attending.created_at.strftime("%B %d, %Y"), url_for("admin_events_manage", id=attending.event_id))
-    }} {% else %} {{ empty("No events yet.") }} {% endfor %} {% endcall %} {% call panel("Transactions",
-    len(transactions)) %} {% for transaction in transactions %} {{ panel_row(transaction.description, "Made on " ~
-    transaction.created_at.strftime("%B %d, %Y"), url_for("admin_transactions_view", id=transaction.id)) }} {% else %}
-    {{ empty("No transactions yet.") }} {% endfor %} {% endcall %}
+  <div class="vstack gap-5">
+    {% call panel("Events", attendings | length) %} {% for attending in attendings %} {{ panel_row(attending.event.title,
+    "Signed up on " ~ (attending.created_at.date() | full_date), url_for("admin_events_manage", id=attending.event_id)) }}
+    {% else %} {{ empty("No Events Yet") }} {% endfor %} {% endcall %} {% call panel("Transactions", transactions |
+    length) %} {% for transaction in transactions %} {{ panel_row(transaction.description or "No description", ("+" if
+    transaction.type.value == "earned" else "−") ~ (transaction.amount | number) ~ " points on " ~
+    (transaction.created_at.date() | full_date), url_for("admin_transactions_view", id=transaction.id)) }} {% else %} {{
+    empty("No Transactions Yet") }} {% endfor %} {% endcall %}
   </div>
   {% endif %}
 </div>

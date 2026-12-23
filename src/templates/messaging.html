@@ -1,12 +1,16 @@
-{% extends "base.html" %} {% block title %}{{ receiver.name if receiver else "Messages" }}{% endblock %} {% block styles
-%}
-<link rel="stylesheet" href="{{ static('css/messages.css') }}" />
+{% extends "base.html" %} {% from "components/ui.html" import avatar, icon %} {% block title %}{{ receiver.name if
+receiver else "Messages" }}{% endblock %} {% block styles %}
+<link rel="stylesheet" href="{{ static('css/conversation.css') }}" />
 {% endblock %} {% block scripts %} {% if receiver %}
 <script type="module" src="{{ static('js/messages.js') }}"></script>
-{% endif %} {% endblock %} {% block body %}
+{% endif %} {% endblock %} {% block layout %}app-fixed{% endblock %} {% block tabs %}{% if not receiver %}{% include
+"components/tabs.html" %}{% endif %}{% endblock %} {% block body %}
+{% if not receiver %}
+<h1 class="visually-hidden">Messages</h1>
+{% endif %}
 <div class="messaging {{ 'open' if receiver }}">
-  <aside id="users" class="border-end">
-    <form class="border-bottom p-2" method="get" action="{{ url_for('search_messages') }}" role="search">
+  <aside class="members" aria-label="Members">
+    <form class="p-3 pb-2" method="get" action="{{ url_for('search_messages') }}" role="search">
       <label class="visually-hidden" for="search-query">Search Messages</label>
       <input
         id="search-query"
@@ -17,31 +21,53 @@
         required
       />
     </form>
-    <nav class="list-group list-group-flush" aria-label="Members">
-      {% for user in users %}
+    {% if conversations %}
+    <h2>Conversations</h2>
+    <nav aria-label="Conversations">
+      {% for name, latest in conversations %}
       <a
-        class="list-group-item list-group-item-action d-flex align-items-center gap-3 {{ 'active' if receiver and receiver.id == user.id }}"
-        href="{{ url_for('messaging', receiver_id=user.id) }}"
-        {% if receiver and receiver.id == user.id %}aria-current="page"{% endif %}
+        class="member"
+        href="{{ url_for('messaging', receiver_id=latest.other) }}"
+        {% if receiver and receiver.id == latest.other %}aria-current="page"{% endif %}
       >
-        <i class="bi bi-person-circle fs-3 lh-1" aria-hidden="true"></i>
-        <span class="text-break">{{ user.name }}</span>
+        {{ avatar(name) }}
+        <span class="member-text">
+          <span class="member-name">{{ name }}</span>
+          <span>{{ "You: " if latest.sender_id == sender_id }}{{ latest.message | truncate(80) }}</span>
+        </span>
+        <time datetime="{{ latest.sent_at.isoformat() }}">{{ latest.sent_at | relative_time | replace(" ago", "") }}</time>
       </a>
-      {% else %}
-      <p class="text-body-secondary p-3">There is nobody else here yet.</p>
       {% endfor %}
     </nav>
+    {% endif %} {% if others %}
+    <h2>{{ "Other Members" if conversations else "Members" }}</h2>
+    <nav aria-label="Other Members">
+      {% for member in others %}
+      <a
+        class="member"
+        href="{{ url_for('messaging', receiver_id=member.id) }}"
+        {% if receiver and receiver.id == member.id %}aria-current="page"{% endif %}
+      >
+        {{ avatar(member.name) }}
+        <span class="member-text"><span class="member-name">{{ member.name }}</span></span>
+      </a>
+      {% endfor %}
+    </nav>
+    {% elif not conversations %}
+    <p class="text-body-secondary p-3">There is nobody else here yet.</p>
+    {% endif %}
   </aside>
 
   {% if receiver %}
-  <section id="conversation" data-receiver-id="{{ receiver.id }}" data-sender-id="{{ sender_id }}">
-    <header class="border-bottom d-flex align-items-center gap-2 px-3 py-2">
-      <a class="btn btn-secondary btn-sm d-md-none" href="{{ url_for('messaging') }}">Back</a>
-      <h1 class="h5 m-0 text-break">{{ receiver.name }}</h1>
+  <section id="conversation" class="conversation" data-receiver-id="{{ receiver.id }}" data-sender-id="{{ sender_id }}">
+    <header class="conversation-header">
+      <a class="btn btn-quiet d-md-none" href="{{ url_for('messaging') }}" aria-label="Back to Messages">{{ icon("arrow-left") }}</a>
+      {{ avatar(receiver.name) }}
+      <h1><a class="text-reset text-decoration-none" href="{{ url_for('profile_other', id=receiver.id) }}">{{ receiver.name }}</a></h1>
     </header>
     <div id="message-status" class="text-body-secondary p-3 text-center" role="status">Loading messages…</div>
-    <div class="message-space" role="log" aria-label="Messages"></div>
-    <form id="message-form" class="border-top d-flex gap-2 p-3">
+    <div class="message-space" role="log" aria-label="Messages" tabindex="0"></div>
+    <form id="message-form" class="composer">
       <label class="visually-hidden" for="message">Message</label>
       <input
         id="message"
@@ -57,8 +83,8 @@
     </form>
   </section>
   {% else %}
-  <section id="conversation" class="d-none d-md-flex justify-content-center align-items-center">
-    <h1 class="h5 text-body-secondary">Choose someone to start messaging.</h1>
+  <section class="conversation d-none d-md-flex justify-content-center align-items-center">
+    <p class="text-body-secondary">Choose a member to start messaging.</p>
   </section>
   {% endif %}
 </div>

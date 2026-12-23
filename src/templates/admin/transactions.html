@@ -1,34 +1,19 @@
 {% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header %} {% block title
-%}Transactions{% endblock %} {% block abody %}
-<div class="container-fluid py-3">
-  <div class="card">
-    {{ list_header("Transactions", len(transactions)) }}
-    <div class="list-group list-group-flush">
-      {% for transaction in transactions %}
-      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-        <div>
-          <h2 class="h5 text-break">{{ transaction.description }}</h2>
-          <p class="text-body-secondary m-0">
-            <span>
-              <i class="fa-solid fa-user fa-sm" aria-hidden="true"></i>
-              {{ transaction.user.name }}
-            </span>
-            <span class="mx-1">&bullet;</span>
-            <span>
-              <i class="fa-solid fa-calendar fa-sm" aria-hidden="true"></i>
-              {{ transaction.created_at.strftime("%B %d, %Y, %H:%M UTC") }}
-            </span>
-          </p>
-        </div>
-        <a
-          class="btn btn-secondary"
-          href="{{ url_for('admin_transactions_view', id=transaction.id) }}"
-          aria-label="View {{ transaction.description }}"
-          >View</a
-        >
-      </div>
-      {% else %} {{ empty("No transactions yet.") }} {% endfor %}
+%}Transactions{% endblock %} {% block abody %} {{ list_header("Transactions", transactions | length) }}
+<div class="rows">
+  {% for transaction in transactions %} {% set earned = transaction.type.value == "earned" %}
+  <div class="row-item">
+    <div class="row-text">
+      <h2>
+        <a class="stretched-link" href="{{ url_for('admin_transactions_view', id=transaction.id) }}">{{ transaction.description or "No description" }}</a>
+      </h2>
+      <p class="facts">
+        <span>{{ transaction.user.name }}</span>
+        <span>{{ transaction.created_at.strftime("%d %b %Y, %H:%M UTC") }}</span>
+      </p>
     </div>
+    <strong class="amount {{ 'amount-earned' if earned }}">{{ "+" if earned else "−" }}{{ transaction.amount | number }}</strong>
   </div>
+  {% else %} {{ empty("No Transactions Yet") }} {% endfor %}
 </div>
 {% endblock %}

@@ -1,11 +1,13 @@
-{% extends "base.html" %} {% from "components/auth.html" import card, google %} {% from "components/forms.html" import
-field %} {% block title %}Sign In{% endblock %} {% block body %} {% call card("Sign In") %}
+{% extends "base.html" %} {% from "components/auth.html" import card, google with context %} {% from "components/forms.html" import
+field, password %} {% block title %}Sign In{% endblock %} {% block body %} {% call card("Sign In") %}
 <form class="vstack gap-3" method="post" action="{{ url_for('login') }}">
-  {{ field("email", "Email", email, type="email", autocomplete="username", maxlength=254) }} {{ field("password",
-  "Password", type="password", autocomplete="current-password") }}
-  <button class="btn btn-success w-100" type="submit">Sign In</button>
+  {{ field("email", "Email", email, type="email", autocomplete="username", maxlength=254) }}
+  <div>
+    {{ password("password", "Password", autocomplete="current-password") }}
+    <a class="d-inline-flex align-items-center" style="min-height: 2.75rem" href="{{ url_for('reset_password') }}">Forgot Password?</a>
+  </div>
+  <button class="btn btn-primary w-100" type="submit" data-pending-label="Signing In…">Sign In</button>
 </form>
 {{ google("Sign In with Google") }}
-<p class="m-0 text-center">No account yet? <a href="{{ url_for('signup') }}">Sign Up</a></p>
-<p class="m-0 text-center"><a href="{{ url_for('reset_password') }}">Forgot Password?</a></p>
+<p class="text-center">No account yet? <a href="{{ url_for('signup') }}">Sign Up</a></p>
 {% endcall %} {% endblock %}

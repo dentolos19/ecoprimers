@@ -1,7 +1,12 @@
-{% extends "base.html" %} {% block title %}Post by {{ post.user.name }}{% endblock %} {% block body %} {% set
-followed_ids = followings | map(attribute="id") | list %}
-<div class="d-flex flex-column align-items-center container py-3">
+{% extends "base.html" %} {% block title %}Post by {{ post.user.name }}{% endblock %} {% block scripts %}
+<script type="module" src="{{ static('js/community.js') }}"></script>
+{% endblock %} {% block body %} {% set followed_ids = followings | map(attribute="id") | list %}
+<div class="page page-narrow">
   <h1 class="visually-hidden">Post by {{ post.user.name }}</h1>
-  {% include "components/post.html" %}
+  {% include "components/post.html" %} {% if is_logged_in %}
+  <p class="mt-3"><a href="{{ url_for('community') }}">Back to Community</a></p>
+  {% else %}
+  <p class="mt-4 text-center"><a href="{{ url_for('login') }}">Sign In</a> to like, comment on, or save this post.</p>
+  {% endif %}
 </div>
 {% endblock %}

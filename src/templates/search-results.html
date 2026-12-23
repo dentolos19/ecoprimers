@@ -1,33 +1,39 @@
-{% extends "base.html" %} {% block title %}Search Messages{% endblock %} {% block body %}
-<div class="container py-3">
-  <div class="card mx-auto" style="max-width: 600px">
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h5 m-0">Search Messages</h1>
-      <form class="d-flex gap-2" method="get" action="{{ url_for('search_messages') }}" role="search">
-        <label class="visually-hidden" for="search-query">Search Messages</label>
-        <input
-          id="search-query"
-          class="form-control"
-          type="search"
-          name="search_query"
-          value="{{ search_query }}"
-          placeholder="Search messages"
-          required
-        />
-        <button class="btn btn-primary" type="submit">Search</button>
-      </form>
-    </div>
-    <div class="list-group list-group-flush">
-      {% for message in messages %} {% set other = message.receiver if message.sender_id == user_id else message.sender
-      %}
-      <a class="list-group-item list-group-item-action py-3" href="{{ url_for('messaging', receiver_id=other.id) }}">
-        <h2 class="h6 m-0">{{ message.sender.name }} to {{ message.receiver.name }}</h2>
-        <p class="m-0 text-break">{{ message.message }}</p>
-      </a>
-      {% else %}
-      <p class="list-group-item text-body-secondary m-0 py-3 text-center">No messages match your search.</p>
-      {% endfor %}
-    </div>
+{% extends "base.html" %} {% from "components/ui.html" import avatar, empty %} {% block title %}Search Messages{%
+endblock %} {% block body %}
+<div class="page page-narrow">
+  <div class="page-header">
+    <h1>Search Messages</h1>
+    <a class="btn btn-secondary" href="{{ url_for('messaging') }}">Back to Messages</a>
   </div>
+  <form class="d-flex gap-2 mb-4" method="get" action="{{ url_for('search_messages') }}" role="search">
+    <label class="visually-hidden" for="search-query">Search Messages</label>
+    <input
+      id="search-query"
+      class="form-control"
+      type="search"
+      name="search_query"
+      value="{{ search_query }}"
+      placeholder="Search messages"
+      required
+    />
+    <button class="btn btn-primary" type="submit">Search</button>
+  </form>
+  {% if messages %}
+  <div class="rows">
+    {% for message in messages %} {% set sent = message.sender_id == user_id %} {% set other = message.receiver if sent
+    else message.sender %}
+    <article class="row-item">
+      {{ avatar(other.name) }}
+      <div class="row-text">
+        <h2>
+          <a class="stretched-link" href="{{ url_for('messaging', receiver_id=other.id) }}">{{ "To " if sent else "From " }}{{ other.name }}</a>
+        </h2>
+        <p>{{ message.message }}</p>
+        <p>{{ message.created_at | relative_time }}</p>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% elif search_query %} {{ empty("No Messages Found", "No messages match your search. Try another word.") }} {% endif %}
 </div>
 {% endblock %}

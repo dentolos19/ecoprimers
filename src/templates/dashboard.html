@@ -5,104 +5,86 @@
 </script>
 <script type="module" src="{{ static('js/transaction-dashboard.js') }}"></script>
 {% endblock %} {% block body %}
-<div class="container mt-4">
-  <h1 class="h2 mb-4 text-center">Points Dashboard</h1>
-
-  <!-- KPI Cards -->
-  <div class="row g-3 mb-4">
-    <div class="col-md-4">
-      <div class="card h-100 text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h5">Total Earned</h2>
-          <p class="text-success-emphasis display-4">+{{ total_earned }}</p>
-          <small class="text-body-secondary">points</small>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card h-100 text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h5">Net Balance</h2>
-          <p class="text-primary-emphasis display-4">{{ net_transactions }}</p>
-          <small class="text-body-secondary">points</small>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-4">
-      <div class="card h-100 text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h5">Total Redeemed</h2>
-          <p class="text-danger-emphasis display-4">{{ "-" if total_redeemed }}{{ total_redeemed }}</p>
-          <small class="text-body-secondary">points</small>
-        </div>
-      </div>
-    </div>
+<div class="page">
+  <div class="page-header">
+    <h1>Points Dashboard</h1>
+    <a class="btn btn-secondary" href="{{ url_for('transactions') }}">Back to Points History</a>
   </div>
 
-  <!-- Statistics Cards -->
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-      <div class="card text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h6">Average Transaction</h2>
-          <p class="mb-0">{{ "%.2f"|format(stats.avg_transaction) }}</p>
-        </div>
-      </div>
+  <!-- Totals -->
+  <section class="balance totals" aria-label="Totals">
+    <div>
+      <p>Your points</p>
+      <p class="figure-number">{{ points | number }}</p>
     </div>
-    <div class="col-6 col-md-3">
-      <div class="card text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h6">Largest Transaction</h2>
-          <p class="mb-0">{{ stats.max_transaction }}</p>
-        </div>
+    <div>
+      <div
+        class="share"
+        role="img"
+        aria-label="{{ total_earned | number }} points earned and {{ total_redeemed | number }} redeemed"
+      >
+        {% if total_earned %}<span class="share-earned" style="flex-grow: {{ total_earned }}"></span>{% endif %} {% if
+        total_redeemed %}<span class="share-redeemed" style="flex-grow: {{ total_redeemed }}"></span>{% endif %}
       </div>
+      <p class="d-flex flex-wrap justify-content-between gap-3 mt-2">
+        <span><span class="key share-earned"></span>{{ total_earned | number }} earned</span>
+        <span><span class="key share-redeemed"></span>{{ total_redeemed | number }} redeemed</span>
+      </p>
     </div>
-    <div class="col-6 col-md-3">
-      <div class="card text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h6">Total Transactions</h2>
-          <p class="mb-0">{{ stats.total_transactions }}</p>
-        </div>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card text-center shadow-sm">
-        <div class="card-body">
-          <h2 class="card-title h6">Daily Average</h2>
-          <p class="mb-0">{{ "%.2f"|format(stats.daily_average) }}</p>
-        </div>
-      </div>
-    </div>
-  </div>
+  </section>
 
-  <!-- Interactive Charts Section -->
-  <div class="row">
-    <div class="col-md-6">
-      <div class="card mb-4 shadow-sm">
-        <div class="card-body">
-          <canvas id="transaction-types-chart" role="img" aria-label="Points per transaction"></canvas>
-        </div>
-      </div>
+  <!-- Charts -->
+  <section class="section">
+    <h2>Balance Over Time</h2>
+    <div class="chart"><canvas id="balance-chart" role="img" aria-label="Your points after each active day"></canvas></div>
+  </section>
+  <section class="section">
+    <h2>Points per Day</h2>
+    <p class="d-flex gap-3 text-body-secondary">
+      <span><span class="key key-earned"></span>Earned</span>
+      <span><span class="key key-redeemed"></span>Redeemed</span>
+    </p>
+    <div class="chart">
+      <canvas id="daily-points-chart" role="img" aria-label="Points earned and redeemed on each active day"></canvas>
     </div>
-    <div class="col-md-6">
-      <div class="card mb-4 shadow-sm">
-        <div class="card-body">
-          <canvas id="transaction-distribution-chart" role="img" aria-label="Points earned and redeemed"></canvas>
-        </div>
-      </div>
-    </div>
-  </div>
+  </section>
 
-  <!-- Line Chart -->
-  <div class="card mb-4 shadow-sm">
-    <div class="card-body">
-      <canvas id="daily-points-chart" role="img" aria-label="Points per day"></canvas>
-    </div>
-  </div>
-
-  <!-- Back Button -->
-  <div class="mb-4 text-center">
-    <a class="btn btn-secondary" href="{{ url_for('transactions') }}">Back to Transactions</a>
-  </div>
+  <!-- Details -->
+  <section class="section">
+    <h2>Details</h2>
+    <dl class="summary">
+      {% for label, value in stats %}
+      <div>
+        <dt>{{ label }}</dt>
+        <dd>{{ value | number }}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    <details>
+      <summary>View Each Day as a Table</summary>
+      <div class="table-responsive">
+        <table class="table m-0">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col" class="text-end">Earned</th>
+              <th scope="col" class="text-end">Redeemed</th>
+              <th scope="col" class="text-end">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for day in chart_data.days %}
+            <tr>
+              <th scope="row" class="fw-normal">{{ day | full_date }}</th>
+              <td class="text-end">{{ chart_data.earned[loop.index0] | number }}</td>
+              <td class="text-end">{{ chart_data.redeemed[loop.index0] | number }}</td>
+              <td class="text-end">{{ chart_data.balances[loop.index0] | number }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
 </div>
 {% endblock %}

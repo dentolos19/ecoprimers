@@ -1,21 +1,11 @@
-{% extends "base.html" %} {% block title %}News{% endblock %} {% block body %}
-<div class="container my-5">
-  <div class="mb-4 text-center">
-    <h1 class="h2">Environmental News</h1>
-    <p class="lead">Stay informed about the latest environmental developments and sustainability initiatives.</p>
-  </div>
-
+{% extends "base.html" %} {% from "components/ui.html" import empty %} {% block title %}News{% endblock %} {% block body
+%}
+<div class="page">
+  <div class="page-header"><h1>Environmental News</h1></div>
   {% if articles %}
-  <div class="row row-cols-1 row-cols-md-3 g-4">
-    {% for article in articles %}
-    <div class="col">{% include "components/article.html" %}</div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div class="text-center">
-    <p>News is not available right now. Please check back later.</p>
-    <a class="btn btn-secondary" href="{{ url_for('news') }}">Try Again</a>
-  </div>
-  {% endif %}
+  {% set heading = "h2" %}
+  <div class="tile-grid tile-grid-wide">{% for article in articles %}{% include "components/article.html" %}{% endfor %}</div>
+  {% else %} {{ empty("News Is Not Available", "News is not available right now. Please check back later.",
+  url_for("news"), "Try Again") }} {% endif %}
 </div>
 {% endblock %}

@@ -1,5 +1,8 @@
 import io
+import json
+import re
 import unittest
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -7,6 +10,7 @@ from sqlalchemy.exc import OperationalError
 from support import AppTestCase, FakeLimiter, image_bytes, limiters
 
 from lib.ai import AIUnavailable
+from lib.enums import TransactionType
 from lib.models import Product, Task, TaskStatus, Transaction, User
 from routing.engagement import test_secret_key
 
@@ -117,9 +121,44 @@ class TaskRewardTests(EngagementTestCase):
         status = self.db.query(TaskStatus).one()
         status.updated_at = status.updated_at.replace(year=2020)
         self.db.commit()
+        # The next day needs a new photo.
         self.verify()
+        self.assertEqual(self.points(), 120)
+        self.verify(image_bytes(color="green"))
         self.assertEqual(self.points(), 140)
         self.assertEqual(self.db.query(TaskStatus).one().attempts, 2)
+
+    def test_a_photo_earns_points_once_for_everyone(self):
+        self.add(
+            Task(id="other", name="Other", description="d", points=50, criteria="c")
+        )
+        self.verify()
+        for user, task in (("alice", "other"), ("bob", "task")):
+            with self.subTest(user=user, task=task):
+                response = self.browser(user).post(
+                    f"/engagement/tasks/{task}",
+                    data={"image": (io.BytesIO(image_bytes()), "copy.png")},
+                    follow_redirects=True,
+                )
+                self.assertIn("already earned points", response.text)
+        self.assertEqual(self.points(), 120)
+        self.assertEqual(self.fetch(User, "bob").points, 100)
+        # A reused photo does not pay for another AI request.
+        self.analyze.assert_called_once()
+
+    def test_simultaneous_uses_of_a_photo_reward_once(self):
+        def finish_another_first(*args):
+            self.analyze.side_effect = None
+            self.browser("bob").post(
+                "/engagement/tasks/task",
+                data={"image": (io.BytesIO(image_bytes()), "copy.png")},
+            )
+            return {"answer": True}
+
+        self.analyze.side_effect = finish_another_first
+        self.verify()
+        self.assertEqual(self.points() + self.fetch(User, "bob").points, 220)
+        self.assertEqual(len(self.transactions()), 1)
 
     def test_simultaneous_verifications_reward_once(self):
         def finish_another_first(*args):
@@ -158,6 +197,40 @@ class TaskRewardTests(EngagementTestCase):
             self.assertEqual(self.verify().status_code, 302)
         self.assertEqual(self.points(), 100)
         self.assertEqual(self.transactions(), [])
+
+
+class PointsDashboardTests(EngagementTestCase):
+    def test_redeemed_points_are_not_counted_as_earned(self):
+        for amount, kind, day in (
+            (100, TransactionType.EARNED, 1),
+            (50, TransactionType.EARNED, 2),
+            (30, TransactionType.REDEMPTION, 2),
+            (999, TransactionType.DONATION, 3),
+        ):
+            self.add(
+                Transaction(
+                    user_id="alice",
+                    type=kind,
+                    amount=amount,
+                    description="d",
+                    created_at=datetime(2026, 1, day, tzinfo=UTC),
+                )
+            )
+        page = self.browser("alice").get("/transactions/dashboard").text
+        chart = re.search(
+            r'id="transaction-chart-data"[^>]*>(.*?)</script>', page, re.DOTALL
+        )
+        assert chart is not None
+        self.assertEqual(
+            json.loads(chart[1]),
+            {
+                "days": ["2026-01-01", "2026-01-02"],
+                "earned": [100, 50],
+                "redeemed": [0, 30],
+                # It ends at the 100 points the member holds now.
+                "balances": [80, 100],
+            },
+        )
 
 
 if __name__ == "__main__":

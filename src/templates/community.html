@@ -1,20 +1,20 @@
-{% extends "base.html" %} {% block title %}Community{% endblock %} {% block body %} {% set followed_ids = followings |
-map(attribute="id") | list %}
-<div class="d-flex flex-column align-items-center container my-4 gap-3">
-  <div class="d-flex justify-content-between align-items-center w-100" style="max-width: 600px">
-    <h1 class="h3 m-0">Community</h1>
+{% extends "base.html" %} {% from "components/ui.html" import empty %} {% block title %}Community{% endblock %} {% block
+scripts %}
+<script type="module" src="{{ static('js/community.js') }}"></script>
+{% endblock %} {% block body %} {% set followed_ids = followings | map(attribute="id") | list %}
+<div class="page page-narrow">
+  <div class="page-header">
+    <h1>Community</h1>
     <a class="btn btn-primary" href="{{ url_for('community_post') }}">
-      <i class="fa-solid fa-plus me-1" aria-hidden="true"></i>
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
       <span>New Post</span>
     </a>
   </div>
 
-  {% for post in posts %} {% include "components/post.html" %} {% else %}
-  <div class="alert alert-info" role="status">
-    {{ "No posts yet. Be the first to share something." if page == 1 else "There are no more posts." }}
-  </div>
-  {% endfor %} {% if page > 1 or has_more %}
-  <nav class="d-flex justify-content-center gap-2" aria-label="Pages">
+  {% for post in posts %} {% include "components/post.html" %} {% else %} {% if page == 1 %} {{ empty("No Posts Yet",
+  "Share what you did today, or a tip that worked for you.", url_for("community_post"), "Write the First Post") }} {%
+  else %} {{ empty("No More Posts") }} {% endif %} {% endfor %} {% if page > 1 or has_more %}
+  <nav class="d-flex justify-content-center gap-2 mt-4" aria-label="Pages">
     {% if page > 1 %}
     <a class="btn btn-secondary" href="{{ url_for('community', page=page - 1) }}">Newer Posts</a>
     {% endif %} {% if has_more %}

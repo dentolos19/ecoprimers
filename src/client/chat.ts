@@ -8,35 +8,33 @@ const messagesElement = document.querySelector<HTMLElement>("#messages");
 const formElement = document.querySelector<HTMLFormElement>("#form");
 const inputElement = document.querySelector<HTMLInputElement>("#content");
 const buttonElement = document.querySelector<HTMLButtonElement>("#form button");
+const suggestionsElement = document.querySelector<HTMLElement>("#suggestions");
 
 const failure = "Eco Bot is unavailable. Please try again.";
-const messages: Message[] = [{ role: "bot", content: "Hello! How can I help you today?" }];
+const messages: Message[] = [{ role: "bot", content: "Hello! What would you like to do greener?" }];
+
+function createBubble({ role, content }: Message) {
+  const message = document.createElement("article");
+  message.className = `message ${role === "user" ? "you" : ""}`;
+  message.ariaLabel = role === "bot" ? "Eco Bot" : "You";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble markdown";
+  bubble.innerHTML = renderMarkdown(content);
+  message.appendChild(bubble);
+  return message;
+}
 
 function renderMessages(thinking = false) {
   if (!messagesElement) return;
-  const cards = messages.map(({ role, content }) => {
-    const card = document.createElement("div");
-    card.className = "container card";
-    const cardBody = document.createElement("div");
-    cardBody.className = "card-body";
-    const cardTitle = document.createElement("h2");
-    cardTitle.className = "card-title h5";
-    cardTitle.textContent = role === "bot" ? "Eco Bot" : "You";
-    const cardText = document.createElement("div");
-    cardText.className = "card-text text-break";
-    cardText.innerHTML = renderMarkdown(content);
-    cardBody.append(cardTitle, cardText);
-    card.appendChild(cardBody);
-    return card;
-  });
-  messagesElement.replaceChildren(...cards);
+  messagesElement.replaceChildren(...messages.map(createBubble));
 
   if (thinking) {
     const status = document.createElement("p");
-    status.className = "container text-body-secondary";
+    status.className = "text-body-secondary m-0";
     status.textContent = "Eco Bot is typing…";
     messagesElement.appendChild(status);
   }
+  if (suggestionsElement) suggestionsElement.hidden = messages.length > 1;
   messagesElement.scrollTop = messagesElement.scrollHeight;
 }
 
@@ -77,6 +75,12 @@ formElement?.addEventListener("submit", async (event) => {
     renderMessages();
     inputElement.focus();
   }
+});
+
+suggestionsElement?.addEventListener("click", (event) => {
+  if (!(event.target instanceof HTMLButtonElement) || !inputElement || !formElement) return;
+  inputElement.value = event.target.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  formElement.requestSubmit();
 });
 
 renderMessages();

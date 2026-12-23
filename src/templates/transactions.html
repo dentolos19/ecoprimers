@@ -1,29 +1,28 @@
-{% extends "base.html" %} {% block title %}Transactions{% endblock %} {% block body %}
-<div class="container my-4" style="max-width: 600px">
-  <h1 class="h3 mb-4 text-center">Transactions</h1>
-  {% if transactions %}
-  <div class="d-flex flex-wrap justify-content-center mb-3 gap-2">
-    <a class="btn btn-success" href="{{ url_for('dashboard') }}">View Dashboard</a>
-    <a class="btn btn-secondary" href="{{ url_for('export_transactions') }}">Download to Excel</a>
+{% extends "base.html" %} {% from "components/ui.html" import empty %} {% block title %}Points History{% endblock %} {%
+block body %}
+<div class="page page-narrow">
+  <div class="page-header">
+    <h1>Points History</h1>
+    {% if transactions %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{{ url_for('dashboard') }}">View Dashboard</a>
+      <a class="btn btn-secondary" href="{{ url_for('export_transactions') }}">Download to Excel</a>
+    </div>
+    {% endif %}
   </div>
-
-  <div class="list-group">
+  {% if transactions %}
+  <div class="rows">
     {% for transaction in transactions %} {% set earned = transaction.type.value == "earned" %}
-    <div class="list-group-item d-flex justify-content-between align-items-center gap-3 py-3">
-      <div>
-        <h2 class="h6 m-0">{{ transaction.created_at.strftime("%B %d, %Y") }}</h2>
-        <p class="text-body-secondary m-0 text-break">{{ transaction.description or "" }}</p>
+    <div class="row-item">
+      <div class="row-text">
+        <h2>{{ transaction.description or "No description" }}</h2>
+        <p>{{ transaction.created_at.date() | full_date }}</p>
       </div>
-      <strong class="text-nowrap {{ 'text-success-emphasis' if earned else 'text-danger-emphasis' }}"
-        >{{ "+" if earned else "-" }}{{ transaction.amount }} pts</strong
-      >
+      <strong class="amount {{ 'amount-earned' if earned }}">{{ "+" if earned else "−" }}{{ transaction.amount | number }}</strong>
     </div>
     {% endfor %}
   </div>
-  {% else %}
-  <div class="alert alert-info text-center" role="status">
-    No transactions yet. <a class="alert-link" href="{{ url_for('tasks') }}">Complete a task</a> to earn points.
-  </div>
-  {% endif %}
+  {% else %} {{ empty("No Points Yet", "Complete a task to earn your first points.", url_for("tasks"), "View Tasks") }} {%
+  endif %}
 </div>
 {% endblock %}

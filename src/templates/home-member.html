@@ -1,0 +1,38 @@
+{% extends "base.html" %} {% from "components/ui.html" import balance, empty, event_row %} {% block title %}Home{%
+endblock %} {% block body %} {% set left = tasks | rejectattr("id", "in", rewarded) | list | length %}
+<div class="page">
+  <div class="page-header">
+    <h1 class="text-break">Hi, {{ user.name.split()[0] if user.name.split() else user.name }}</h1>
+  </div>
+  {{ balance(user.points, goal) }}
+
+  <div class="split mt-5">
+    <!-- Tasks -->
+    <section>
+      <div class="section-header">
+        <h2>{{ "Today's Tasks" if left or not tasks else "All Done for Today" }}</h2>
+        <a href="{{ url_for('tasks') }}">View All Tasks</a>
+      </div>
+      {% if tasks %}
+      <div class="rows">{% for task in tasks %}{% include "components/task-row.html" %}{% endfor %}</div>
+      {% else %} {{ empty("No Tasks Yet", "New tasks appear here.") }} {% endif %}
+    </section>
+
+    <!-- Events -->
+    <section>
+      <div class="section-header">
+        <h2>{{ "Your Events" if attending else "Upcoming Events" }}</h2>
+        <a href="{{ url_for('events') }}">View All Events</a>
+      </div>
+      {% if attending or events %}
+      <div class="rows">
+        {% for event in attending or events %}{{ event_row(event, attending=attending | length > 0) }}{% endfor %}
+      </div>
+      {% else %} {{ empty("No Events Planned", "Events you can join appear here.") }} {% endif %}
+    </section>
+  </div>
+
+  <!-- Environmental News -->
+  {% include "components/latest-news.html" %}
+</div>
+{% endblock %}

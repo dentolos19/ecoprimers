@@ -5,7 +5,7 @@ set dotenv-override
 environment := ""
 dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
 stage := if environment == "" { "production" } else { environment }
-client := "src/client/base.ts src/client/chat.ts src/client/dashboard.ts src/client/messages.ts src/client/transaction-dashboard.ts src/client/utils.ts"
+client := "src/client/base.ts src/client/chat.ts src/client/community.ts src/client/dashboard.ts src/client/messages.ts src/client/rewards.ts src/client/transaction-dashboard.ts src/client/utils.ts"
 
 setup: install build
 

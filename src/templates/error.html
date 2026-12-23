@@ -1,16 +1,13 @@
 {% extends "base.html" %} {% block title %}{{ "Not Found" if status == 404 else "Error" }}{% endblock %} {% block body %}
-<div class="d-flex justify-content-center align-items-center container h-100">
-  <div class="card w-100" style="max-width: 420px">
-    <div class="card-body text-center">
-      <h1 class="card-title h5">{{ "Not Found" if status == 404 else "Something Went Wrong" }}</h1>
-      <p class="card-text">{{ message }}</p>
-      <div class="d-flex justify-content-center gap-2">
-        {% if request.method == "GET" and status not in (400, 403, 404, 405) %}
-        <a class="btn btn-secondary" href="">Try Again</a>
-        {% endif %}
-        <a class="btn btn-primary" href="{{ url_for('home') }}">Home</a>
-      </div>
-    </div>
+<div class="page page-narrow text-center">
+  <img class="my-4" src="{{ static('icon.png') }}" alt="" width="88" height="88" />
+  <h1>{{ "Not Found" if status == 404 else "Something Went Wrong" }}</h1>
+  <p>{{ message }}</p>
+  <div class="d-flex justify-content-center gap-2 mt-4">
+    {% if request.method == "GET" and status not in (400, 403, 404, 405) %}
+    <a class="btn btn-secondary" href="">Try Again</a>
+    {% endif %}
+    <a class="btn btn-primary" href="{{ url_for('home') }}">Back to Home</a>
   </div>
 </div>
 {% endblock %}

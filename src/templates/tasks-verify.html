@@ -1,22 +1,35 @@
-{% extends "base.html" %} {% from "components/forms.html" import actions, image %} {% block title %}Verify {{ task.name
-}}{% endblock %} {% block body %}
-<div class="d-flex justify-content-center container my-4">
+{% extends "base.html" %} {% from "components/forms.html" import actions, image %} {% from "components/ui.html" import
+icon, photo, points %} {% block title %}{{ task.name }}{% endblock %} {% block body %}
+<div class="page page-narrow">
   <form
-    class="card w-100"
-    style="max-width: 480px"
+    class="form-card"
     method="post"
     action="{{ url_for('tasks_verify', id=task.id) }}"
     enctype="multipart/form-data"
   >
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h4 m-0 text-center">{{ task.name }}</h1>
-      <p class="m-0">
-        Upload a photo of the task. An AI model checks it against the criteria below, and an accepted photo earns {{
-        task.points }} points once a day.
-      </p>
-      <p class="alert alert-info m-0">{{ task.criteria }}</p>
-      {{ image("Photo", required=true) }} {{ actions(url_for("tasks"), "Submit") }}
+    <div class="d-flex align-items-center gap-3">
+      {{ photo(task.image_url, "photo-thumb", "camera", eager=true) }}
+      <div>
+        <h1 class="h2 text-break">{{ task.name }}</h1>
+        {{ points(task.points) }}
+      </div>
     </div>
+    <p class="m-0">{{ task.description }}</p>
+    {% if rewarded %}
+    <p class="alert alert-info m-0">You already earned points for this task today. Come back tomorrow.</p>
+    <div class="form-actions">
+      <a class="btn btn-primary" href="{{ url_for('tasks') }}">View Other Tasks</a>
+    </div>
+    {% else %}
+    <div>
+      <h2 class="h3">What the Photo Should Show</h2>
+      <p class="m-0 text-break">{{ task.criteria }}</p>
+    </div>
+    {{ image("Your Photo", required=true) }}
+    <p class="form-text m-0">
+      An AI model looks at your photo to check it. A photo can earn points only once, and we remove its location first.
+    </p>
+    {{ actions(url_for("tasks"), "Send Photo", pending="Checking Your Photo…") }} {% endif %}
   </form>
 </div>
 {% endblock %}

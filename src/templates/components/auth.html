@@ -1,18 +1,23 @@
-{# The centered card shared by the sign-in, sign-up, and password pages. #}
+{# The layout shared by the sign-in, sign-up, and password pages. #}
 {% macro google(text) %}
+<div class="divider">or</div>
 <a class="btn btn-secondary w-100" href="{{ url_for('login_google') }}">
-  <i class="fab fa-google me-2" aria-hidden="true"></i>
+  <i class="bi bi-google" aria-hidden="true"></i>
   <span>{{ text }}</span>
 </a>
 {% endmacro %}
 
-{% macro card(title) %}
-<div class="d-flex justify-content-center container my-5">
-  <div class="card w-100 shadow" style="max-width: 420px">
-    <div class="card-body vstack gap-3 p-4">
-      <h1 class="h2 m-0 text-center">{{ title }}</h1>
-      {{ caller() }}
+{% macro card(title, text="") %}
+<div class="auth">
+  <img class="photo" src="{{ static('img/eco1.jpg') }}" alt="" />
+  <div class="auth-form">
+    <div class="vstack gap-2 flex-grow-0">
+      <h1>{{ title }}</h1>
+      {% if text %}
+      <p class="text-body-secondary">{{ text }}</p>
+      {% endif %}
     </div>
+    {{ caller() }}
   </div>
 </div>
 {% endmacro %}

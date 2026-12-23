@@ -1,26 +1,37 @@
-{% extends "base.html" %} {% block title %}Help{% endblock %} {% block styles %}
-<link rel="stylesheet" href="{{ static('css/chat.css') }}" />
+{% extends "base.html" %} {% from "components/ui.html" import icon %} {% block title %}Eco Bot{% endblock %} {% block
+styles %}
+<link rel="stylesheet" href="{{ static('css/conversation.css') }}" />
 {% endblock %} {% block scripts %}
 <script type="module" src="{{ static('js/chat.js') }}"></script>
-{% endblock %} {% block body %}
-<div class="d-flex flex-column h-100">
-  <h1 class="visually-hidden">Help</h1>
-  <div id="messages" class="d-flex flex-fill flex-column gap-2 px-2 py-2" role="log" aria-label="Conversation"></div>
-  <div class="bg-body-tertiary py-3">
-    <form id="form" class="d-flex container gap-2">
-      <label class="visually-hidden" for="content">Question</label>
-      <input
-        id="content"
-        class="form-control"
-        type="text"
-        name="content"
-        placeholder="What do you want to know?"
-        maxlength="2000"
-        autocomplete="off"
-        required
-      />
-      <button class="btn btn-primary" type="submit">Send</button>
-    </form>
+{% endblock %} {% block layout %}app-fixed{% endblock %} {% block tabs %}{% endblock %} {% block body %}
+<div class="conversation chat">
+  <header class="conversation-header">
+    <span class="avatar" aria-hidden="true">{{ icon("robot") }}</span>
+    <div>
+      <h1>Eco Bot</h1>
+      <p class="small text-body-secondary m-0">An AI assistant for green habits. It can be wrong.</p>
+    </div>
+  </header>
+  <div id="messages" class="message-space" role="log" aria-label="Conversation" tabindex="0"></div>
+  <div id="suggestions" class="suggestions" aria-label="Suggested Questions" role="group">
+    {% for question in ["How can I waste less food?", "What can I do with old clothes?", "How do I use less electricity at
+    home?"] %}
+    <button class="btn btn-secondary btn-sm" type="button">{{ question }}</button>
+    {% endfor %}
   </div>
+  <form id="form" class="composer">
+    <label class="visually-hidden" for="content">Question</label>
+    <input
+      id="content"
+      class="form-control"
+      type="text"
+      name="content"
+      placeholder="Ask about living greener"
+      maxlength="2000"
+      autocomplete="off"
+      required
+    />
+    <button class="btn btn-primary" type="submit">Send</button>
+  </form>
 </div>
 {% endblock %}

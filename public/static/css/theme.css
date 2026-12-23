@@ -1,0 +1,331 @@
+/* The brand on top of Bootstrap: fonts, colors, and shapes. See DESIGN.md. */
+
+@font-face {
+  font-family: "Gabarito";
+  src: url("/static/fonts/gabarito.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/static/fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  --font-heading: "Gabarito", var(--font-body);
+  --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif;
+
+  /* Two opposite corners are round and two are sharp, like the leaves in the logo. */
+  --leaf-small: 0 0.875rem 0 0.875rem;
+  --leaf: 0 2rem 0 2rem;
+  --leaf-large: 0 6rem 0 6rem;
+
+  --bs-border-radius: 0.625rem;
+  --bs-border-radius-sm: 0.5rem;
+  --bs-border-radius-lg: 1rem;
+  --bs-font-sans-serif: var(--font-body);
+}
+
+:root,
+[data-bs-theme="light"] {
+  --forest: #123d29;
+  --forest-line: #2c5a43;
+  --leaf-color: #1f7a45;
+  --leaf-strong: #17603a;
+  --leaf-soft: #e2f0dd;
+  --lime: #a4d65e;
+  --on-leaf: #fff;
+  --page: #f4f7f1;
+  --notice: #17241d;
+  --surface: #fff;
+  --line: #d9e3d5;
+  --field-line: #7d8f82;
+  --ink: #17251c;
+  --muted: #526157;
+  --danger: #b3261e;
+  --danger-soft: #fbe9e7;
+  --chart-earned: #1f7a45;
+  --chart-redeemed: #6a5acd;
+
+  --bs-primary: #1f7a45;
+  --bs-primary-rgb: 31, 122, 69;
+  --bs-link-color: #17603a;
+  --bs-link-color-rgb: 23, 96, 58;
+  --bs-link-hover-color: #123d29;
+  --bs-link-hover-color-rgb: 18, 61, 41;
+}
+
+[data-bs-theme="dark"] {
+  --forest: #17301f;
+  --forest-line: #35543f;
+  --leaf-color: #a4d65e;
+  --leaf-strong: #b8e37b;
+  --leaf-soft: #20371f;
+  --on-leaf: #12210f;
+  --page: #0e1712;
+  --notice: #35523f;
+  --surface: #15211a;
+  --line: #2b3b32;
+  --field-line: #71847a;
+  --ink: #e6eee7;
+  --muted: #a5b5aa;
+  --danger: #ff9d94;
+  --danger-soft: #3a1d1b;
+  --chart-earned: #5fa83a;
+  --chart-redeemed: #8c7be8;
+
+  --bs-primary: #a4d65e;
+  --bs-primary-rgb: 164, 214, 94;
+  --bs-link-color: #b8e37b;
+  --bs-link-color-rgb: 184, 227, 123;
+  --bs-link-hover-color: #d3f0a8;
+  --bs-link-hover-color-rgb: 211, 240, 168;
+}
+
+:root,
+[data-bs-theme] {
+  --bs-body-bg: var(--page);
+  --bs-body-color: var(--ink);
+  --bs-secondary-color: var(--muted);
+  --bs-tertiary-bg: var(--leaf-soft);
+  --bs-border-color: var(--line);
+  --bs-border-color-translucent: var(--line);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.h1,
+.h2,
+.h3,
+.h4,
+.h5,
+.h6,
+.figure-number {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h1,
+.h1 {
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
+}
+
+h2,
+.h2 {
+  font-size: 1.5rem;
+}
+
+h3,
+.h3 {
+  font-size: 1.125rem;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.text-body-secondary {
+  --bs-secondary-color: var(--muted);
+  color: var(--muted) !important;
+}
+
+/* Buttons */
+
+.btn {
+  --bs-btn-font-weight: 600;
+  --bs-btn-padding-x: 1.125rem;
+  --bs-btn-disabled-opacity: 0.6;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+/* Hidden text would otherwise leave a gap beside the visible text. */
+.btn:has(> .visually-hidden) {
+  gap: 0;
+}
+
+.btn-sm {
+  --bs-btn-padding-x: 0.875rem;
+}
+
+.btn-primary {
+  --bs-btn-color: var(--on-leaf);
+  --bs-btn-bg: var(--leaf-color);
+  --bs-btn-border-color: var(--leaf-color);
+  --bs-btn-hover-color: var(--on-leaf);
+  --bs-btn-hover-bg: var(--leaf-strong);
+  --bs-btn-hover-border-color: var(--leaf-strong);
+  --bs-btn-active-color: var(--on-leaf);
+  --bs-btn-active-bg: var(--leaf-strong);
+  --bs-btn-active-border-color: var(--leaf-strong);
+  --bs-btn-disabled-color: var(--on-leaf);
+  --bs-btn-disabled-bg: var(--leaf-color);
+  --bs-btn-disabled-border-color: var(--leaf-color);
+}
+
+.btn-secondary,
+.btn-danger-quiet {
+  --bs-btn-color: var(--ink);
+  --bs-btn-bg: var(--surface);
+  --bs-btn-border-color: var(--field-line);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-hover-bg: var(--leaf-soft);
+  --bs-btn-hover-border-color: var(--leaf-color);
+  --bs-btn-active-color: var(--ink);
+  --bs-btn-active-bg: var(--leaf-soft);
+  --bs-btn-active-border-color: var(--leaf-color);
+  --bs-btn-disabled-color: var(--muted);
+  --bs-btn-disabled-bg: transparent;
+  --bs-btn-disabled-border-color: var(--line);
+}
+
+/* A destructive action beside others. The solid red button is for the step that confirms it. */
+.btn-danger-quiet {
+  --bs-btn-color: var(--danger);
+  --bs-btn-hover-color: var(--danger);
+  --bs-btn-hover-bg: var(--danger-soft);
+  --bs-btn-hover-border-color: var(--danger);
+  --bs-btn-active-color: var(--danger);
+  --bs-btn-active-bg: var(--danger-soft);
+  --bs-btn-active-border-color: var(--danger);
+}
+
+.btn-danger {
+  --bs-btn-bg: #b3261e;
+  --bs-btn-border-color: #b3261e;
+  --bs-btn-hover-bg: #8f1e17;
+  --bs-btn-hover-border-color: #8f1e17;
+}
+
+/* A button without a frame, for icons and actions inside a row. */
+.btn-quiet {
+  --bs-btn-color: var(--muted);
+  --bs-btn-padding-x: 0.75rem;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-hover-bg: var(--leaf-soft);
+  --bs-btn-active-color: var(--ink);
+  --bs-btn-active-bg: var(--leaf-soft);
+}
+
+.btn-quiet[aria-pressed="true"] {
+  --bs-btn-color: var(--leaf-color);
+  --bs-btn-hover-color: var(--leaf-strong);
+}
+
+/* Fields */
+
+.form-control,
+.form-select {
+  min-height: 2.75rem;
+  background-color: var(--surface);
+  border-color: var(--field-line);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--surface);
+  border-color: var(--leaf-color);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--leaf-color) 30%, transparent);
+}
+
+.form-control::placeholder {
+  color: var(--muted);
+}
+
+.form-label {
+  font-weight: 600;
+}
+
+.form-text {
+  color: var(--muted);
+}
+
+/* Surfaces */
+
+.card,
+.list-group {
+  --bs-card-bg: var(--surface);
+  --bs-card-border-color: var(--line);
+  --bs-card-border-radius: var(--bs-border-radius-lg);
+  --bs-card-inner-border-radius: calc(var(--bs-border-radius-lg) - 1px);
+  --bs-list-group-bg: var(--surface);
+  --bs-list-group-border-color: var(--line);
+  --bs-list-group-action-hover-bg: var(--leaf-soft);
+  --bs-list-group-action-hover-color: var(--ink);
+  --bs-list-group-action-active-bg: var(--leaf-soft);
+  --bs-list-group-active-bg: var(--leaf-soft);
+  --bs-list-group-active-color: var(--ink);
+  --bs-list-group-active-border-color: var(--line);
+}
+
+.dropdown-menu,
+.modal,
+.toast {
+  --bs-dropdown-bg: var(--surface);
+  --bs-dropdown-border-color: var(--line);
+  --bs-dropdown-border-radius: var(--bs-border-radius);
+  --bs-dropdown-link-hover-bg: var(--leaf-soft);
+  --bs-dropdown-link-hover-color: var(--ink);
+  --bs-dropdown-link-active-bg: var(--leaf-soft);
+  --bs-dropdown-link-active-color: var(--ink);
+  --bs-modal-bg: var(--surface);
+  --bs-modal-border-color: var(--line);
+  --bs-modal-border-radius: var(--bs-border-radius-lg);
+  --bs-toast-bg: var(--surface);
+  --bs-toast-border-color: var(--line);
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+
+.alert-info {
+  --bs-alert-color: var(--ink);
+  --bs-alert-bg: var(--leaf-soft);
+  --bs-alert-border-color: transparent;
+}
+
+.btn-close {
+  padding: 0.875rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus, var(--leaf-color));
+  outline-offset: 2px;
+}
+
+/* Bootstrap marks a focused button with a shadow instead. */
+.btn:focus-visible {
+  outline: 2px solid var(--focus, var(--leaf-color));
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

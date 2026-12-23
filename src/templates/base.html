@@ -40,19 +40,17 @@
       referrerpolicy="no-referrer"
     />
 
-    <!-- Font Awesome Icons -->
+    <!-- App Styles -->
+    <link rel="preload" href="{{ static('fonts/gabarito.woff2') }}" as="font" type="font/woff2" crossorigin />
     <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
-      integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg=="
-      crossorigin="anonymous"
-      referrerpolicy="no-referrer"
+      rel="preload"
+      href="{{ static('fonts/atkinson-hyperlegible-next.woff2') }}"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
-
-    <!-- Custom Stylesheets -->
+    <link rel="stylesheet" href="{{ static('css/theme.css') }}" />
     <link rel="stylesheet" href="{{ static('css/base.css') }}" />
-    <link rel="stylesheet" href="{{ static('css/utilities.css') }}" />
-    <link rel="stylesheet" href="{{ static('css/fun.css') }}" />
     {% block styles %} {% endblock %}
 
     <!-- Custom Scripts -->
@@ -61,12 +59,16 @@
   </head>
 
   <body>
-    <div class="app">
+    <a class="visually-hidden-focusable btn btn-primary position-absolute m-2 z-3" href="#main">Skip to Content</a>
+    <div class="app {% block layout %}{% endblock %}">
       {% include "components/navigation.html" %} {% include "components/toast.html" %}
-      <main class="body">{% block body %} {% endblock %}</main>
-      <aside class="concept-notice" aria-label="Notice">Concept app. Not for use in real situations.</aside>
-      {% include "components/confirm.html" %}
+      <main id="main" tabindex="-1">{% block body %} {% endblock %}</main>
+      <div class="dock">
+        {% if is_logged_in %}{% block tabs %}{% include "components/tabs.html" %}{% endblock %}{% endif %}
+        <aside class="concept-notice" aria-label="Notice">Concept app. Not for use in real situations.</aside>
+      </div>
     </div>
+    {% include "components/confirm.html" %}
 
     <!-- Bootstrap -->
     <script

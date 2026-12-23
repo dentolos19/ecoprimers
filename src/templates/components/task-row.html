@@ -1,0 +1,14 @@
+{# One task as a row. Needs `task` and the `rewarded` task IDs. #} {% from "components/ui.html" import icon, photo,
+points %} {% set done = task.id in rewarded %}
+<article class="row-item">
+  {{ photo(task.image_url, "photo-thumb") }}
+  <div class="row-text">
+    <h3>
+      <a class="stretched-link" href="{{ url_for('tasks_verify', id=task.id) }}">{{ task.name }}</a>
+    </h3>
+    {{ points(task.points) }}
+  </div>
+  {% if done %}
+  <span class="tag">{{ icon("check-lg") }}Done Today</span>
+  {% else %} {{ icon("chevron-right") }} {% endif %}
+</article>

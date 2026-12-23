@@ -1,4 +1,6 @@
+import hashlib
 import io
+import uuid
 from collections import defaultdict
 from datetime import UTC, datetime
 
@@ -26,21 +28,45 @@ from utils import require_login
 # Cloudflare's documented always-pass Turnstile secret, which every stage except production uses.
 test_secret_key = "1x0000000000000000000000000000000AA"
 ALREADY_REWARDED = "You already earned points for this task today. Come back tomorrow."
+PHOTO_USED = "This photo already earned points. Take a new one."
 
 
-def rewarded_today(user_id: str, task_id: str):
-    """Matches the row that says a user earned this task's points since midnight UTC."""
+def rewarded_today(user_id: str):
+    """Matches the rows that say a user earned a task's points since midnight UTC."""
     midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     return and_(
         TaskStatus.user_id == user_id,
-        TaskStatus.task_id == task_id,
         TaskStatus.completed,
         TaskStatus.updated_at >= midnight,
     )
 
 
-def reward_task(user: User, task: Task) -> bool:
-    """Gives a user a task's points, at most once a day."""
+def next_reward(points: int) -> Product | None:
+    """Returns the cheapest reward in stock that costs more than `points`."""
+    return (
+        sql.session.query(Product)
+        .filter(Product.stock > 0, Product.points > points)
+        .order_by(Product.points)
+        .first()
+    )
+
+
+def tasks_rewarded_today(user_id: str) -> set[str]:
+    """Returns the IDs of the tasks a user already earned points for today."""
+    rows = sql.session.query(TaskStatus.task_id).filter(rewarded_today(user_id))
+    return {task_id for (task_id,) in rows}
+
+
+def reward_id(image: bytes) -> str:
+    """Derives a transaction's ID from the photo that earned it.
+
+    IDs are unique, so the database itself refuses a second reward for the same photo, whoever sends it.
+    """
+    return str(uuid.uuid5(uuid.NAMESPACE_OID, hashlib.sha256(image).hexdigest()))
+
+
+def reward_task(user: User, task: Task, transaction_id: str) -> bool:
+    """Gives a user a task's points, at most once a day and once per photo."""
     user_id, task_id = user.id, task.id
     status = (
         sql.session.query(TaskStatus)
@@ -48,7 +74,10 @@ def reward_task(user: User, task: Task) -> bool:
         .first()
     )
     # Two verifications can finish together, so the commit checks the day's limit again.
-    guard(sql.session, ~exists().where(rewarded_today(user_id, task_id)))
+    guard(
+        sql.session,
+        ~exists().where(TaskStatus.task_id == task_id, rewarded_today(user_id)),
+    )
     if status is None:
         status = TaskStatus(user_id=user_id, task_id=task_id, attempts=0)
         sql.session.add(status)
@@ -58,6 +87,7 @@ def reward_task(user: User, task: Task) -> bool:
     user.points = User.points + task.points
     sql.session.add(
         Transaction(
+            id=transaction_id,
             user_id=user_id,
             type=TransactionType.EARNED,
             amount=task.points,
@@ -70,9 +100,12 @@ def reward_task(user: User, task: Task) -> bool:
 @app.route("/engagement/tasks")
 @require_login
 def tasks():
+    user = accounts.require_user()
     return render_template(
         "tasks.html",
-        user=accounts.require_user(),
+        user=user,
+        rewarded=tasks_rewarded_today(user.id),
+        goal=next_reward(user.points),
         tasks=sql.session.query(Task).order_by(Task.name).all(),
     )
 
@@ -85,8 +118,9 @@ def tasks_verify(id):
         abort(404, "This task does not exist or was removed.")
     user = accounts.require_user()
 
+    rewarded = task.id in tasks_rewarded_today(user.id)
     if request.method == "GET":
-        return render_template("tasks-verify.html", task=task)
+        return render_template("tasks-verify.html", task=task, rewarded=rewarded)
 
     file = request.files.get("image")
     if not file:
@@ -98,9 +132,13 @@ def tasks_verify(id):
         flash(storage.INVALID_IMAGE, "danger")
         return redirect(request.path)
 
-    if sql.session.query(TaskStatus.id).filter(rewarded_today(user.id, id)).first():
+    if rewarded:
         flash(ALREADY_REWARDED, "info")
         return redirect(url_for("tasks"))
+    transaction_id = reward_id(image)
+    if sql.session.get(Transaction, transaction_id):
+        flash(PHOTO_USED, "danger")
+        return redirect(request.path)
     if not limits.check_ai(user.id):
         flash("Too many attempts. Wait a minute and try again.", "danger")
         return redirect(request.path)
@@ -115,7 +153,7 @@ def tasks_verify(id):
 
     # Only a JSON `true` earns points; a string such as "false" is also truthy.
     accepted = result.get("answer") is True
-    if accepted and not reward_task(user, task):
+    if accepted and not reward_task(user, task, transaction_id):
         flash("We could not add your points. Please try again.", "danger")
         return redirect(request.path)
 
@@ -125,15 +163,18 @@ def tasks_verify(id):
         task=task,
         accepted=accepted,
         reasoning=reasoning if isinstance(reasoning, str) else "",
+        points=accounts.require_user().points,
     )
 
 
 @app.route("/engagement/rewards")
 @require_login
 def rewards():
+    user = accounts.require_user()
     return render_template(
         "rewards.html",
-        user=accounts.require_user(),
+        user=user,
+        goal=next_reward(user.points),
         products=sql.session.query(Product).order_by(Product.points).all(),
     )
 
@@ -225,7 +266,7 @@ def redeem_reward(product_id):
             )
         )
         if commit("redemption_failed", user_id=user_id, product_id=product_id):
-            flash(f"You redeemed {name}.", "success")
+            flash(f"You redeemed {name} for {price:,} points.", "success")
         else:
             flash("We could not redeem this reward. Please try again.", "danger")
 
@@ -243,7 +284,11 @@ def transactions():
         .all()
     )
 
-    return render_template("transactions.html", transactions=user_transactions)
+    return render_template(
+        "transactions.html",
+        transactions=user_transactions,
+        user=accounts.require_user(),
+    )
 
 
 @app.route("/transactions/export")
@@ -309,6 +354,9 @@ def dashboard():
     transactions = (
         sql.session.query(Transaction)
         .filter_by(user_id=user_id)
+        .filter(
+            Transaction.type.in_([TransactionType.EARNED, TransactionType.REDEMPTION])
+        )
         .order_by(Transaction.created_at.asc())
         .all()
     )
@@ -317,52 +365,40 @@ def dashboard():
         flash("You have no transactions to chart yet.", "info")
         return redirect(url_for("transactions"))
 
-    amounts = [transaction.amount for transaction in transactions]
-    dates = [
-        transaction.created_at.strftime("%Y-%m-%d") for transaction in transactions
-    ]
-    types = [transaction.type.value for transaction in transactions]
-    total_earned = sum(
-        amount
-        for amount, transaction_type in zip(amounts, types)
-        if transaction_type == "earned"
-    )
-    total_redeemed = abs(
-        sum(
-            amount
-            for amount, transaction_type in zip(amounts, types)
-            if transaction_type == "redemption"
-        )
-    )
-    net_transactions = total_earned - total_redeemed
+    earned: defaultdict[str, int] = defaultdict(int)
+    redeemed: defaultdict[str, int] = defaultdict(int)
+    for transaction in transactions:
+        spent = transaction.type == TransactionType.REDEMPTION
+        day = transaction.created_at.date().isoformat()
+        (redeemed if spent else earned)[day] += transaction.amount
 
-    daily_amounts = defaultdict(int)
-    for date, amount in zip(dates, amounts):
-        daily_amounts[date] += amount
-
-    type_amounts = defaultdict(int)
-    for transaction_type, amount in zip(types, amounts):
-        type_amounts[transaction_type] += abs(amount)
-
-    daily_totals = list(daily_amounts.values())
-    stats = {
-        "avg_transaction": sum(amounts) / len(amounts),
-        "daily_average": sum(daily_totals) / len(daily_totals),
-        "max_transaction": max(amounts),
-        "total_transactions": len(transactions),
-    }
+    total_earned, total_redeemed = sum(earned.values()), sum(redeemed.values())
+    days = sorted(earned.keys() | redeemed.keys())
+    # The points held after each day. It ends at the current balance, which also holds points from before the first
+    # transaction.
+    points = accounts.require_user().points
+    balances = [points - (total_earned - total_redeemed)]
+    for day in days:
+        balances.append(balances[-1] + earned[day] - redeemed[day])
 
     return render_template(
         "dashboard.html",
         chart_data={
-            "amounts": amounts,
-            "dates": list(daily_amounts),
-            "daily_amounts": list(daily_amounts.values()),
-            "transaction_types": types,
-            "type_amounts": dict(type_amounts),
+            "days": days,
+            "earned": [earned[day] for day in days],
+            "redeemed": [redeemed[day] for day in days],
+            "balances": balances[1:],
         },
+        points=points,
         total_earned=total_earned,
         total_redeemed=total_redeemed,
-        net_transactions=net_transactions,
-        stats=stats,
+        stats=[
+            ("Transactions", len(transactions)),
+            ("Largest Transaction", max(item.amount for item in transactions)),
+            (
+                "Average Transaction",
+                round((total_earned + total_redeemed) / len(transactions)),
+            ),
+            ("Average Earned per Active Day", round(total_earned / len(days))),
+        ],
     )

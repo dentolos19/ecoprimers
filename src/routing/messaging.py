@@ -1,30 +1,37 @@
 from flask import abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import and_, or_
+from sqlalchemy import Row, case, desc, func, or_
 from sqlalchemy.orm import joinedload
 
 from lib import accounts
-from lib.database import commit, sql
-from lib.models import Message, Rooms, User
+from lib.database import commit, contains, sql
+from lib.models import Message, User
 from lib.socket import notify
 from main import app
 from utils import require_login, text_field
 
 
-def ensure_room(user_id: str, receiver_id: str) -> None:
-    """Records that two members have a conversation."""
-    room = (
-        sql.session.query(Rooms)
-        .filter(
-            or_(
-                and_(Rooms.user_1 == user_id, Rooms.user_2 == receiver_id),
-                and_(Rooms.user_1 == receiver_id, Rooms.user_2 == user_id),
-            )
+def latest_messages(user_id: str) -> dict[str, Row]:
+    """Returns the newest visible message of each of a member's conversations, newest first, by the other member's ID."""
+    other = case(
+        (Message.sender_id == user_id, Message.receiver_id), else_=Message.sender_id
+    ).label("other")
+    # With a single `max`, SQLite takes the other columns from the row that holds it.
+    rows = (
+        sql.session.query(
+            other,
+            func.max(Message.created_at, type_=Message.created_at.type).label(
+                "sent_at"
+            ),
+            Message.message,
+            Message.sender_id,
         )
-        .first()
+        .filter(Message.is_visible)
+        .filter(or_(Message.receiver_id == user_id, Message.sender_id == user_id))
+        .group_by("other")
+        .order_by(desc("sent_at"))
+        .all()
     )
-    if not room:
-        sql.session.add(Rooms(user_1=user_id, user_2=receiver_id))
-        commit("room_creation_failed")
+    return {row.other: row for row in rows}
 
 
 @app.route("/community/messages")
@@ -38,14 +45,24 @@ def messaging(receiver_id=None):
         receiver = sql.session.get(User, receiver_id)
         if receiver is None:
             abort(404, "This member does not exist or was removed.")
-        ensure_room(user_id, receiver_id)
+
+    members = (
+        sql.session.query(User.id, User.name)
+        .filter(User.id != user_id)
+        .order_by(User.name)
+        .all()
+    )
+    latest = latest_messages(user_id)
+    names = {member.id: member.name for member in members}
 
     return render_template(
         "messaging.html",
-        users=sql.session.query(User.id, User.name)
-        .filter(User.id != user_id)
-        .order_by(User.name)
-        .all(),
+        conversations=[
+            (names[other], message)
+            for other, message in latest.items()
+            if other in names
+        ],
+        others=[member for member in members if member.id not in latest],
         sender_id=user_id,
         receiver=receiver,
     )
@@ -62,7 +79,7 @@ def search_messages():
             sql.session.query(Message)
             .options(joinedload(Message.sender), joinedload(Message.receiver))
             .filter(Message.is_visible)
-            .filter(Message.message.like(f"%{search_query}%"))
+            .filter(contains(Message.message, search_query))
             .filter(or_(Message.receiver_id == user_id, Message.sender_id == user_id))
             .order_by(Message.created_at.desc())
             .limit(50)

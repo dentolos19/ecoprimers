@@ -1,14 +1,16 @@
-<div
-  id="toaster"
-  class="d-flex flex-column toast-container position-fixed end-0 bottom-0 gap-2 p-3 mb-4"
-  role="status"
-  aria-live="polite"
->
+{# Messages from the last request. `toast.ts` makes the same markup and closes the ones that need no answer. #}
+<div id="toaster" class="toaster" aria-live="polite">
   {% with messages = get_flashed_messages(with_categories=true) %} {% for category, message in messages %}
-  <div class="m-0 toast border-{{ category }} show">
-    <div class="d-flex">
-      <div class="toast-body">{{ message }}</div>
-      <button class="btn-close m-auto me-2" type="button" data-bs-dismiss="toast" aria-label="Close"></button>
+  <div class="toast toast-{{ category }} show" role="{{ 'alert' if category == 'danger' else 'status' }}">
+    <div class="d-flex align-items-start">
+      <div class="toast-body">
+        <i
+          class="bi bi-{{ {'danger': 'exclamation-circle-fill', 'success': 'check-circle-fill'}.get(category, 'info-circle-fill') }}"
+          aria-hidden="true"
+        ></i>
+        <span>{{ message }}</span>
+      </div>
+      <button class="btn-close" type="button" data-bs-dismiss="toast" aria-label="Close"></button>
     </div>
   </div>
   {% endfor %} {% endwith %}

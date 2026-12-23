@@ -1,23 +1,35 @@
-{% extends "base.html" %} {% block title %}{{ "Task Completed" if accepted else "Task Not Accepted" }}{% endblock %} {%
-block body %}
-<div class="d-flex justify-content-center container my-4">
-  <div class="card w-100" style="max-width: 480px">
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h4 m-0 text-center">{{ "Task Completed" if accepted else "Task Not Accepted" }}</h1>
+{% extends "base.html" %} {% from "components/ui.html" import balance, photo %} {% block title %}{{ "Task Completed" if
+accepted else "Task Not Accepted" }}{% endblock %} {% block body %}
+<div class="page page-narrow">
+  <div class="form-card">
+    <div role="status">
       {% if accepted %}
-      <div class="alert alert-success m-0 text-center" role="status">
-        You earned {{ task.points }} points for {{ task.name }}.
-      </div>
-      {% else %}
-      <div class="alert alert-danger m-0 text-center" role="status">Your photo does not meet the task's criteria.</div>
+      <p class="result-points figure-number" aria-hidden="true">+{{ task.points | number }}</p>
       {% endif %}
+      <h1>{{ "Task Completed" if accepted else "Task Not Accepted" }}</h1>
+      <p class="mt-2 mb-0">
+        {% if accepted %} You earned {{ task.points | number }} points for {{ task.name }} and now have {{ points | number
+        }}. {% else %} Your photo does not meet the criteria for {{ task.name }}, so no points were added. {% endif %}
+      </p>
+    </div>
+    {% if reasoning %}
+    <div>
+      <h2 class="h3">What the AI Model Saw</h2>
       <p class="m-0 text-break">{{ reasoning }}</p>
-      <div class="d-flex justify-content-end gap-2">
-        {% if not accepted %}
-        <a class="btn btn-primary" href="{{ url_for('tasks_verify', id=task.id) }}">Try Again</a>
-        {% endif %}
-        <a class="btn btn-secondary" href="{{ url_for('tasks') }}">Back to Tasks</a>
-      </div>
+    </div>
+    {% endif %} {% if not accepted %}
+    <div>
+      <h2 class="h3">What the Photo Should Show</h2>
+      <p class="m-0 text-break">{{ task.criteria }}</p>
+    </div>
+    {% endif %}
+    <div class="form-actions">
+      <a class="btn btn-secondary" href="{{ url_for('tasks') }}">Back to Tasks</a>
+      {% if accepted %}
+      <a class="btn btn-primary" href="{{ url_for('rewards') }}">View Rewards</a>
+      {% else %}
+      <a class="btn btn-primary" href="{{ url_for('tasks_verify', id=task.id) }}">Try Another Photo</a>
+      {% endif %}
     </div>
   </div>
 </div>

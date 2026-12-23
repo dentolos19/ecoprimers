@@ -1,17 +1,15 @@
-{% extends "base.html" %} {% block title %}Sign Up for {{ event.title }}{% endblock %} {% block body %}
-<div class="container my-5">
-  <h1 class="display-5">Sign Up for {{ event.title }}</h1>
-  <dl class="mt-4">
-    <dt>Your Email</dt>
-    <dd class="text-break">{{ user.email }}</dd>
-    <dt>Date</dt>
-    <dd>{{ event.date }}</dd>
-    <dt>Location</dt>
-    <dd>{{ event.location }}</dd>
-  </dl>
-  <form class="d-flex gap-2" method="post">
-    <a class="btn btn-secondary" href="{{ url_for('event_info', id=event.id) }}">Cancel</a>
-    <button class="btn btn-success" type="submit">Confirm Sign-Up</button>
+{% extends "base.html" %} {% from "components/forms.html" import actions %} {% from "components/ui.html" import icon %}
+{% block title %}Sign Up for {{ event.title }}{% endblock %} {% block body %}
+<div class="page page-narrow">
+  <form class="form-card" method="post">
+    <h1 class="h2 text-break">Sign Up for {{ event.title }}</h1>
+    <ul class="fact-list">
+      <li>{{ icon("calendar-event") }}<span>{{ event.date | full_date }}</span></li>
+      <li>{{ icon("geo-alt") }}<span>{{ event.location }}</span></li>
+      <li>{{ icon("person") }}<span>{{ user.name }}, {{ user.email }}</span></li>
+    </ul>
+    <p class="text-body-secondary m-0">You can withdraw from the event page if your plans change.</p>
+    {{ actions(url_for("event_info", id=event.id), "Confirm Sign-Up") }}
   </form>
 </div>
 {% endblock %}

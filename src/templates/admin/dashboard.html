@@ -2,54 +2,59 @@
 "components/chart.html" %}
 <script type="module" src="{{ static('js/dashboard.js') }}"></script>
 {% endblock %} {% block abody %}
-<div class="container-fluid py-3">
-  <h1 class="h3 mb-3">Dashboard</h1>
-  <div id="analysis-error" class="alert alert-danger" role="alert" hidden>
-    <p>The analytics could not be loaded.</p>
-    <button id="analysis-retry" class="btn btn-secondary" type="button">Try Again</button>
-  </div>
+<div class="page-header"><h1>Dashboard</h1></div>
+<div id="analysis-error" class="alert alert-danger" role="alert" hidden>
+  <p>The analytics could not be loaded.</p>
+  <button id="analysis-retry" class="btn btn-secondary" type="button">Try Again</button>
+</div>
 
-  <div class="stat-grid">
-    {% for id, icon, label in [ ("activeUsers", "users.png", "Active Users"), ("platformEvents", "events.png", "Platform
-    Events"), ("communityPosts", "posts.png", "Community Posts"), ("rewardProducts", "products.png", "Reward Products"),
-    ] %}
-    <div class="card">
-      <div class="card-body d-flex justify-content-between align-items-center">
-        <img src="{{ static('img/' ~ icon) }}" alt="" width="50" height="50" />
-        <div class="flex-fill text-end">
-          <p id="{{ id }}" class="h5 placeholder-glow m-0"><span class="placeholder col-4"></span></p>
-          <h2 class="fs-6 fw-normal m-0">{{ label }}</h2>
-        </div>
-      </div>
+<div class="stat-grid">
+  {% for id, route, label in [ ("totalUsers", "admin_users", "Users"), ("totalEvents", "admin_events", "Events"),
+  ("totalPosts", "community", "Community Posts"), ("totalProducts", "admin_products", "Reward Products"), ] %}
+  <a class="stat" href="{{ url_for(route) }}">
+    <span id="{{ id }}" class="figure-number placeholder-glow"><span class="placeholder col-4"></span></span>
+    <span class="stat-label">{{ label }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<!-- Chart Statistics -->
+<section class="section">
+  <h2>Last Six Months</h2>
+  <div class="chart-grid">
+    {% for id, label in [("monthlyUsers", "New Users"), ("monthlySignups", "Event Sign-Ups"), ("monthlyTransactions",
+    "Points Transactions")] %}
+    <div>
+      <h3>{{ label }}</h3>
+      <div class="chart"><canvas id="{{ id }}" role="img" aria-label="{{ label }} per month"></canvas></div>
     </div>
     {% endfor %}
   </div>
-
-  <div class="split split-wide mt-3">
-    <!-- Chart Statistics -->
-    <div class="vstack gap-2">
-      {% for id, label in [("monthlyUsers", "Monthly User Sign-Ups"), ("monthlySignups", "Monthly Event Sign-Ups"),
-      ("monthlyTransactions", "Monthly Transactions")] %}
-      <section class="card">
-        <div class="card-body">
-          <h2 class="card-title h5">{{ label }}</h2>
-          <canvas id="{{ id }}" role="img" aria-label="{{ label }}"></canvas>
-        </div>
-      </section>
-      {% endfor %}
+  <details id="analysis-details" hidden>
+    <summary>View Each Month as a Table</summary>
+    <div class="table-responsive">
+      <table class="table m-0">
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col" class="text-end">New Users</th>
+            <th scope="col" class="text-end">Event Sign-Ups</th>
+            <th scope="col" class="text-end">Transactions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
     </div>
+  </details>
+</section>
 
-    <!-- Recommendations -->
-    <section class="card">
-      <div class="card-body">
-        <h2 class="card-title h5">Recommendations</h2>
-        <form id="recommendations">
-          <p class="card-text">An AI model suggests next steps based on the numbers on this page.</p>
-          <button class="btn btn-primary" type="submit">Generate Recommendations</button>
-        </form>
-        <div id="recommendations-output" class="mt-3 text-break" role="status"></div>
-      </div>
-    </section>
-  </div>
-</div>
+<!-- Recommendations -->
+<section class="section" style="max-width: 65ch">
+  <h2>Recommendations</h2>
+  <form id="recommendations">
+    <p>An AI model suggests next steps based on the numbers on this page.</p>
+    <button class="btn btn-primary" type="submit">Generate Recommendations</button>
+  </form>
+  <div id="recommendations-output" class="markdown mt-3" role="status"></div>
+</section>
 {% endblock %}

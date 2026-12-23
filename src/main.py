@@ -2,7 +2,7 @@ import os
 
 from flask import Flask
 
-from lib import database, files, google, http, storage
+from lib import database, files, format, google, http, storage
 
 # Load environment variables outside the Workers runtime
 from utils import load_environment
@@ -41,6 +41,7 @@ app.wsgi_app = worker_wsgi_app
 
 # Initialize internal systems
 http.init(app)
+format.init(app)
 storage.init(app)
 database.init(app)
 

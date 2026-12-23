@@ -1,118 +1,85 @@
-<nav class="navbar navbar-expand-md bg-secondary-subtle shadow" aria-label="Main">
-  <div class="container-fluid">
-    <!-- Navigation Brand -->
-    <a class="navbar-brand" href="{{ url_for('home') }}">
-      <img class="d-inline-block align-text-top" src="{{ static('icon.png') }}" alt="" width="30" height="24" />
-      <span class="ms-1">Eco Primers</span>
+{% from "components/ui.html" import avatar, points %}
+<header class="topbar">
+  <nav class="topbar-inner" aria-label="Main">
+    <a class="brand" href="{{ url_for('home') }}">
+      <img src="{{ static('icon.png') }}" alt="" width="32" height="32" />
+      <span class="brand-name">Eco Primers</span>
     </a>
 
-    <!-- Mobile Menu -->
-    <button
-      class="navbar-toggler"
-      type="button"
-      data-bs-toggle="collapse"
-      data-bs-target="#navigation"
-      aria-controls="navigation"
-      aria-expanded="false"
-      aria-label="Menu"
+    {% if is_logged_in %}
+    <ul class="topnav d-none d-lg-flex">
+      {% set path = request.path %} {% set messages = path.startswith("/community/messages") or path ==
+      "/community/search-results" %} {% for route, label, current in [ ("tasks", "Tasks",
+      path.startswith(url_for("tasks"))), ("rewards", "Rewards", path.startswith(url_for("rewards"))), ("events",
+      "Events", path.startswith("/event")), ("community", "Community", path.startswith("/community") and not messages),
+      ("messaging", "Messages", messages), ("news", "News", path.startswith("/news")), ("chat", "Eco Bot",
+      path.startswith("/chat")), ] %}
+      <li><a href="{{ url_for(route) }}" {% if current %}aria-current="page"{% endif %}>{{ label }}</a></li>
+      {% endfor %}
+    </ul>
+
+    <a class="points points-link" href="{{ url_for('transactions') }}" aria-label="{{ user_points | number }} points, view history"
+      >{{ user_points | number }}</a
     >
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <!-- Desktop Menu -->
-    <div id="navigation" class="navbar-collapse collapse">
-      <!-- Navigation Items -->
-      <ul class="navbar-nav mx-auto gap-2">
-        {% if is_logged_in %}
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url_for('news') }}">News</a>
+    <div class="dropdown">
+      <button
+        class="btn border-0 p-0"
+        type="button"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+        aria-label="Account Menu"
+      >
+        {{ avatar(user_name) }}
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end account-menu">
+        {% for route, icon, label, small in [ ("profile", "person", "Profile", false), ("transactions", "clock-history",
+        "Points History", false), ("rewards", "gift", "Rewards", true), ("community_saved", "bookmark", "Saved Posts",
+        false), ("deleted_messages", "trash3", "Deleted Messages", false), ("news", "newspaper", "News", true), ("chat",
+        "robot", "Eco Bot", true), ("donation", "heart", "Donate", false), ] %}
+        <li class="{{ 'd-lg-none' if small }}">
+          <a class="dropdown-item" href="{{ url_for(route) }}">
+            <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+            {{ label }}
+          </a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url_for('events') }}">Events</a>
-        </li>
-        <li class="nav-item dropdown">
-          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Community
-          </button>
-          <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="{{ url_for('community') }}">Explore</a></li>
-            <li><a class="dropdown-item" href="{{ url_for('community_saved') }}">Saved</a></li>
-          </ul>
-        </li>
-        <li class="nav-item dropdown">
-          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Engagement
-          </button>
-          <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="{{ url_for('tasks') }}">Tasks</a></li>
-            <li><a class="dropdown-item" href="{{ url_for('rewards') }}">Rewards</a></li>
-            <li><a class="dropdown-item" href="{{ url_for('donation') }}">Donate</a></li>
-          </ul>
-        </li>
-        <li class="nav-item dropdown">
-          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Messaging
-          </button>
-          <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="{{ url_for('messaging') }}">My Messages</a></li>
-            <li><a class="dropdown-item" href="{{ url_for('deleted_messages') }}">Deleted Messages</a></li>
-          </ul>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="{{ url_for('chat') }}">Help</a>
+        {% endfor %} {% if is_admin_user %}
+        <li><hr class="dropdown-divider" /></li>
+        <li>
+          <a class="dropdown-item" href="{{ url_for('admin') }}">
+            <i class="bi bi-sliders" aria-hidden="true"></i>
+            Manage Platform
+          </a>
         </li>
         {% endif %}
+        <li><hr class="dropdown-divider" /></li>
+        <li>
+          <form method="post" action="{{ url_for('toggle_dark_mode') }}">
+            <button class="dropdown-item use-light" type="submit" name="theme" value="light">
+              <i class="bi bi-sun" aria-hidden="true"></i>
+              Use Light Mode
+            </button>
+            <button class="dropdown-item use-dark" type="submit" name="theme" value="dark">
+              <i class="bi bi-moon" aria-hidden="true"></i>
+              Use Dark Mode
+            </button>
+          </form>
+        </li>
+        <li>
+          <form method="post" action="{{ url_for('logout') }}">
+            <button class="dropdown-item" type="submit">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+              Sign Out
+            </button>
+          </form>
+        </li>
       </ul>
-
-      <!-- User Profile -->
-      {% if is_logged_in %}
-      <div class="dropdown">
-        <button
-          class="btn border-0 p-1"
-          type="button"
-          data-bs-toggle="dropdown"
-          aria-expanded="false"
-          aria-label="Account Menu"
-        >
-          <i class="bi bi-person-circle fs-3 lh-1" aria-hidden="true"></i>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end">
-          <li>
-            <a class="dropdown-item" href="{{ url_for('profile') }}">View Profile</a>
-          </li>
-          {% if is_admin_user %}
-          <li>
-            <a class="dropdown-item" href="{{ url_for('admin') }}">Manage Platform</a>
-          </li>
-          {% endif %}
-          <li>
-            <hr class="dropdown-divider" />
-          </li>
-          <li>
-            <form method="post" action="{{ url_for('toggle_dark_mode') }}">
-              <button class="dropdown-item use-light" type="submit" name="theme" value="light">Use Light Mode</button>
-              <button class="dropdown-item use-dark" type="submit" name="theme" value="dark">Use Dark Mode</button>
-            </form>
-          </li>
-          <li>
-            <hr class="dropdown-divider" />
-          </li>
-          <li>
-            <form method="post" action="{{ url_for('logout') }}">
-              <button class="dropdown-item" type="submit">Sign Out</button>
-            </form>
-          </li>
-        </ul>
-      </div>
-      {% else %}
-      <div class="d-flex gap-1">
-        {% if request.path != url_for('login') %}
-        <a class="btn btn-outline-primary" href="{{ url_for('login') }}">Sign In</a>
-        {% endif %} {% if request.path != url_for('signup') %}
-        <a class="btn btn-outline-secondary" href="{{ url_for('signup') }}">Sign Up</a>
-        {% endif %}
-      </div>
-      {% endif %}
     </div>
-  </div>
-</nav>
+    {% else %}
+    <a class="btn btn-quiet d-none d-sm-inline-flex" href="{{ url_for('news') }}">News</a>
+    {% if request.path != url_for('login') %}
+    <a class="btn btn-secondary" href="{{ url_for('login') }}">Sign In</a>
+    {% endif %} {% if request.path != url_for('signup') %}
+    <a class="btn btn-primary" href="{{ url_for('signup') }}">Sign Up</a>
+    {% endif %} {% endif %}
+  </nav>
+</header>

@@ -1,23 +1,16 @@
 {% extends "base.html" %} {% block body %}
 <div class="admin">
-  <nav class="navigation bg-secondary-subtle" aria-label="Admin">
-    {% for route, icon, label in [ ("admin", "fa-house", "Dashboard"), ("admin_events", "fa-calendar-days", "Events"),
-    ("admin_users", "fa-user", "Users"), ("admin_tasks", "fa-gamepad", "Tasks"), ("admin_products", "fa-bag-shopping",
-    "Products"), ("admin_transactions", "fa-money-bill", "Transactions"), ] %} {% set current = request.endpoint == route
-    or (route != "admin" and request.endpoint.startswith(route)) %}
-    <a
-      class="item"
-      title="{{ label }}"
-      aria-label="{{ label }}"
-      href="{{ url_for(route) }}"
-      data-bs-toggle="tooltip"
-      data-bs-placement="right"
-      {% if current %}aria-current="page"{% endif %}
-    >
-      <i class="fa-solid {{ icon }}" aria-hidden="true"></i>
+  <nav class="sidenav" aria-label="Admin">
+    {% for route, icon, label in [ ("admin", "speedometer2", "Dashboard"), ("admin_events", "calendar-event", "Events"),
+    ("admin_users", "people", "Users"), ("admin_tasks", "camera", "Tasks"), ("admin_products", "gift", "Products"),
+    ("admin_transactions", "receipt", "Transactions"), ] %} {% set current = request.endpoint == route or (route != "admin"
+    and request.endpoint.startswith(route)) %}
+    <a href="{{ url_for(route) }}" {% if current %}aria-current="page"{% endif %}>
+      <i class="bi bi-{{ icon }}" aria-hidden="true"></i>
+      {{ label }}
     </a>
     {% endfor %}
   </nav>
-  <div class="body">{% block abody %} {% endblock abody %}</div>
+  <div class="page">{% block abody %} {% endblock abody %}</div>
 </div>
 {% endblock %}

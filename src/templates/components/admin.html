@@ -1,60 +1,49 @@
-{# Parts shared by the admin pages. #}
+{# Parts shared by the admin pages. #} {% from "components/ui.html" import empty as empty_state %}
 {% macro list_header(title, count, action=none, search=none, new=none, new_label=none) %}
-<div class="card-body bg-body-tertiary d-flex flex-wrap justify-content-between align-items-center gap-2">
-  <h1 class="card-title h4 m-0">
-    <span>{{ title }}</span>
-    <span class="badge text-bg-secondary">{{ count }}</span>
-  </h1>
-  {% if action %}
-  <div class="d-flex flex-wrap gap-2">
-    <form method="get" action="{{ action }}" role="search">
-      <div class="input-group">
-        <input
-          class="form-control"
-          name="search"
-          type="search"
-          placeholder="Search"
-          aria-label="Search {{ title }}"
-          value="{{ search }}"
-        />
-        <button class="btn btn-secondary" type="submit" aria-label="Search">
-          <i class="fa-solid fa-search" aria-hidden="true"></i>
-        </button>
-      </div>
-    </form>
-    <a class="btn btn-primary" href="{{ new }}">{{ new_label }}</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
-  </div>
+<div class="page-header">
+  <h1>{{ title }} <span class="text-body-secondary fw-normal">{{ count | number }}</span></h1>
+  {% if new %}
+  <a class="btn btn-primary" href="{{ new }}"><i class="bi bi-plus-lg" aria-hidden="true"></i>{{ new_label }}</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
   {% endif %}
 </div>
+{% if action %}
+<form class="d-flex gap-2 mb-3" method="get" action="{{ action }}" role="search">
+  <input
+    class="form-control"
+    name="search"
+    type="search"
+    placeholder="Search {{ title | lower }}"
+    aria-label="Search {{ title }}"
+    value="{{ search }}"
+  />
+  <button class="btn btn-secondary" type="submit">Search</button>
+</form>
+{% endif %}
 {% endmacro %}
 
-{% macro row_actions(name, manage, delete) %}
-<div class="d-flex flex-shrink-0 gap-2">
-  <a class="btn btn-secondary" href="{{ manage }}" aria-label="Manage {{ name }}">Manage</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
-  <a class="btn btn-danger" href="{{ delete }}" aria-label="Delete {{ name }}">Delete</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
+{% macro row_actions(name, delete) %}
+<div class="row-actions">
+  <a class="btn btn-quiet" href="{{ delete }}" aria-label="Delete {{ name }}"><i class="bi bi-trash3" aria-hidden="true"></i></a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
 </div>
 {% endmacro %}
 
-{% macro empty(message) %}
-<p class="list-group-item text-body-secondary m-0 py-3 text-center">{{ message }}</p>
-{% endmacro %}
+{% macro empty(message) %}{{ empty_state(message) }}{% endmacro %}
 
 {% macro panel(title, count) %}
-<section class="card">
-  <div class="card-body bg-body-tertiary d-flex justify-content-between align-items-center">
-    <h2 class="card-title h5 m-0">{{ title }}</h2>
-    <span>{{ count }}</span>
+<section>
+  <div class="section-header">
+    <h2>{{ title }} <span class="text-body-secondary fw-normal">{{ count | number }}</span></h2>
   </div>
-  <div class="list-group list-group-flush">{{ caller() }}</div>
+  <div class="rows">{{ caller() }}</div>
 </section>
 {% endmacro %}
 
 {% macro panel_row(title, detail, href) %}
-<div class="list-group-item d-flex justify-content-between align-items-center gap-2 py-3">
-  <div>
-    <h3 class="h6 m-0 text-break">{{ title }}</h3>
-    <p class="text-body-secondary m-0">{{ detail }}</p>
+<div class="row-item">
+  <div class="row-text">
+    <h3><a class="stretched-link" href="{{ href }}">{{ title }}</a></h3> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
+    <p>{{ detail }}</p>
   </div>
-  <a class="btn btn-secondary" href="{{ href }}" aria-label="View {{ title }}">View</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
+  <i class="bi bi-chevron-right" aria-hidden="true"></i>
 </div>
 {% endmacro %}

@@ -1,30 +1,19 @@
-{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% block
-title %}Events{% endblock %} {% block abody %}
-<div class="container-fluid py-3">
-  <div class="card">
-    {{ list_header("Events", len(events), url_for("admin_events"), search, url_for("admin_events_new"), "New Event") }}
-    <div class="list-group list-group-flush">
-      {% for event in events %}
-      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-        <div>
-          <h2 class="h5 text-break">{{ event.title }}</h2>
-          <p class="text-body-secondary m-0">
-            <span>
-              <i class="fa-solid fa-calendar fa-sm" aria-hidden="true"></i>
-              {{ event.date }}
-            </span>
-            <span class="mx-1">&bullet;</span>
-            <span>
-              <i class="fa-solid fa-map-pin fa-sm" aria-hidden="true"></i>
-              {{ event.location }}
-            </span>
-          </p>
-        </div>
-        {{ row_actions(event.title, url_for("admin_events_manage", id=event.id), url_for("admin_events_delete",
-        id=event.id)) }}
-      </div>
-      {% else %} {{ empty("No events match your search." if search else "No events yet.") }} {% endfor %}
+{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% from
+"components/ui.html" import day, icon %} {% block title %}Events{% endblock %} {% block abody %} {{ list_header("Events",
+events | length, url_for("admin_events"), search, url_for("admin_events_new"), "New Event") }}
+<div class="rows">
+  {% for event in events %}
+  <div class="row-item">
+    {{ day(event.date, event.date < current_date) }}
+    <div class="row-text">
+      <h2><a class="stretched-link" href="{{ url_for('admin_events_manage', id=event.id) }}">{{ event.title }}</a></h2>
+      <p class="facts">
+        <span>{{ event.date | full_date }}</span>
+        <span>{{ icon("geo-alt") }}{{ event.location }}</span>
+      </p>
     </div>
+    {{ row_actions(event.title, url_for("admin_events_delete", id=event.id)) }}
   </div>
+  {% else %} {{ empty("No Events Found" if search else "No Events Yet") }} {% endfor %}
 </div>
 {% endblock %}

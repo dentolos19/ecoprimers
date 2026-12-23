@@ -1,18 +1,14 @@
 {% extends "base.html" %} {% from "components/forms.html" import field %} {% block title %}Donate{% endblock %} {% block
 body %}
-<div class="container my-5">
-  <div class="card mx-auto shadow" style="max-width: 500px">
-    <div class="card-body p-4">
-      <h1 class="text-success-emphasis h2 text-center">Support Our Cause</h1>
-      <p class="text-body-secondary text-center">
-        Every contribution supports our environmental programs and community initiatives.
-      </p>
-      <form class="vstack gap-3" method="post" action="{{ url_for('donation') }}">
-        {{ field("amount", "Donation Amount (SGD)", type="number", min="0.50", max="999999.00", step="0.01",
-        inputmode="decimal", placeholder="10.00") }}
-        <button class="btn btn-success w-100" type="submit">Donate</button>
-      </form>
-    </div>
-  </div>
+<div class="page page-narrow">
+  <form class="form-card" method="post" action="{{ url_for('donation') }}">
+    <h1>Donate</h1>
+    <p class="alert alert-info m-0">
+      This is a concept app, so no payment is taken. The form shows how giving to green projects could work.
+    </p>
+    {{ field("amount", "Amount in Singapore Dollars", type="number", min="0.50", max="999999.00", step="0.01",
+    inputmode="decimal", placeholder="10.00", hint="From S$0.50 to S$999,999.00.") }}
+    <button class="btn btn-primary" type="submit">Donate</button>
+  </form>
 </div>
 {% endblock %}

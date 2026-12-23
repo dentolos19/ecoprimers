@@ -1,14 +1,12 @@
-{# Confirms a deletion by asking for the item's name. Needs `noun`, `field`, `label`, `value`, and `cancel`. #} {% extends
-"admin/base.html" %} {% from "components/forms.html" import actions, field as text_field %} {% block title %}Delete {{
-noun | title }}{% endblock %} {% block abody %}
-<div class="d-flex justify-content-center container my-4">
-  <form class="card w-100" style="max-width: 420px" method="post">
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h5 m-0 text-center">Delete {{ noun | title }}</h1>
-      <p class="m-0">This cannot be undone. Enter the {{ noun }}'s {{ label if label == "ID" else label | lower }} to confirm.</p>
-      <p class="m-0 text-break text-center"><b>{{ value }}</b></p>
-      {{ text_field(field, "Confirm " ~ label, autocomplete="off") }} {{ actions(cancel, "Delete", "danger") }}
-    </div>
-  </form>
-</div>
+{# Confirms a deletion by asking for the item's name. Needs `noun`, `field`, `label`, `value`, `effect`, and `cancel`. #}
+{% extends "admin/base.html" %} {% from "components/forms.html" import actions, field as text_field %} {% block title
+%}Delete {{ noun | title }}{% endblock %} {% block abody %}
+<form class="form-card page-narrow" method="post">
+  <h1>Delete {{ noun | title }}</h1>
+  <p class="m-0">
+    This cannot be undone. {{ effect }} Enter the {{ noun }}'s {{ label if label == "ID" else label | lower }} to confirm.
+  </p>
+  <p class="alert alert-info text-break m-0"><strong>{{ value }}</strong></p>
+  {{ text_field(field, "Confirm " ~ label, autocomplete="off") }} {{ actions(cancel, "Delete", "danger") }}
+</form>
 {% endblock %}

@@ -1,0 +1,141 @@
+/* The page a visitor sees first. */
+
+.hero {
+  --focus: var(--lime);
+
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background: var(--forest);
+}
+
+.hero-inner {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding: 3rem 1rem 3.5rem;
+}
+
+.hero h1 {
+  max-width: 11ch;
+  margin-bottom: 1.25rem;
+  font-size: clamp(3rem, 1.8rem + 5.4vw, 5.75rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.hero .lead {
+  max-width: 34ch;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.hero .btn-primary {
+  --bs-btn-color: #12210f;
+  --bs-btn-bg: var(--lime);
+  --bs-btn-border-color: var(--lime);
+  --bs-btn-hover-color: #12210f;
+  --bs-btn-hover-bg: #c1e88b;
+  --bs-btn-hover-border-color: #c1e88b;
+  --bs-btn-active-color: #12210f;
+  --bs-btn-active-bg: #c1e88b;
+}
+
+.hero .btn-secondary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: #9fb8a9;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--forest-line);
+  --bs-btn-hover-border-color: #fff;
+}
+
+.hero-photo {
+  position: relative;
+}
+
+.hero-photo > img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--leaf-large);
+}
+
+/* One of the app's own tasks, laid over the corner of the photo. */
+.hero-task {
+  position: absolute;
+  bottom: -1.25rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.75rem 1.25rem 0.75rem 0.75rem;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--leaf);
+}
+
+.hero-task p {
+  margin: 0;
+  font-weight: 600;
+}
+
+@media (min-width: 992px) {
+  .hero-inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    padding-block: 4rem 5rem;
+  }
+
+  /* The whole hero fits above the fold on a laptop. */
+  .hero-photo > img {
+    aspect-ratio: auto;
+    height: clamp(24rem, 64vh, 40rem);
+  }
+
+  .hero-task {
+    left: -2rem;
+  }
+}
+
+.steps {
+  display: grid;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps > li {
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  gap: 0 1rem;
+  counter-increment: step;
+}
+
+.steps > li::before {
+  content: counter(step);
+  grid-row: span 2;
+  font-family: var(--font-heading);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--leaf-color);
+}
+
+.steps h3,
+.steps p {
+  margin: 0;
+}
+
+.map {
+  display: block;
+  width: 100%;
+  height: 22rem;
+  border: 0;
+  border-radius: var(--leaf);
+}

@@ -1,30 +1,20 @@
-{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% block
-title %}Products{% endblock %} {% block abody %}
-<div class="container-fluid py-3">
-  <div class="card">
-    {{ list_header("Products", len(products), url_for("admin_products"), search, url_for("admin_products_new"), "New Product") }}
-    <div class="list-group list-group-flush">
-      {% for product in products %}
-      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-        <div>
-          <h2 class="h5 text-break">{{ product.name }}</h2>
-          <p class="text-body-secondary m-0">
-            <span>
-              <i class="fa-solid fa-gamepad fa-sm" aria-hidden="true"></i>
-              {{ product.points }} pts
-            </span>
-            <span class="mx-1">&bullet;</span>
-            <span>
-              <i class="fa-solid fa-box fa-sm" aria-hidden="true"></i>
-              {{ product.stock }} in stock
-            </span>
-          </p>
-        </div>
-        {{ row_actions(product.name, url_for("admin_products_manage", id=product.id), url_for("admin_products_delete",
-        id=product.id)) }}
-      </div>
-      {% else %} {{ empty("No products match your search." if search else "No products yet.") }} {% endfor %}
+{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% from
+"components/ui.html" import photo, points %} {% block title %}Products{% endblock %} {% block abody %} {{
+list_header("Products", products | length, url_for("admin_products"), search, url_for("admin_products_new"), "New
+Product") }}
+<div class="rows">
+  {% for product in products %}
+  <div class="row-item">
+    {{ photo(product.image_url, "photo-thumb", "gift") }}
+    <div class="row-text">
+      <h2><a class="stretched-link" href="{{ url_for('admin_products_manage', id=product.id) }}">{{ product.name }}</a></h2>
+      <p class="facts">
+        <span>{{ points(product.points) }}</span>
+        <span>{{ product.stock | number ~ " in stock" if product.stock else "Out of stock" }}</span>
+      </p>
     </div>
+    {{ row_actions(product.name, url_for("admin_products_delete", id=product.id)) }}
   </div>
+  {% else %} {{ empty("No Products Found" if search else "No Products Yet") }} {% endfor %}
 </div>
 {% endblock %}

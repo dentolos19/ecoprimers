@@ -1,58 +1,64 @@
-import { styleCharts } from "./utils";
+import { drawForTheme, styleCharts, themeValue } from "./utils";
 
-type TransactionData = {
-  transaction_types: string[];
-  amounts: number[];
-  type_amounts: Record<string, number>;
-  dates: string[];
-  daily_amounts: number[];
-};
+type TransactionData = { days: string[]; earned: number[]; redeemed: number[]; balances: number[] };
 
 const chartData = document.getElementById("transaction-chart-data");
-const typesChart = document.querySelector<HTMLCanvasElement>("#transaction-types-chart");
-const distributionChart = document.querySelector<HTMLCanvasElement>("#transaction-distribution-chart");
+const balanceChart = document.querySelector<HTMLCanvasElement>("#balance-chart");
 const dailyChart = document.querySelector<HTMLCanvasElement>("#daily-points-chart");
-if (!chartData || !typesChart || !distributionChart || !dailyChart)
-  throw new Error("Missing transaction chart elements.");
+if (!chartData || !balanceChart || !dailyChart) throw new Error("Missing transaction chart elements.");
 const data: TransactionData = JSON.parse(chartData.textContent || "{}");
-const colors: Record<string, string> = { earned: "#28a745", redemption: "#dc3545" };
-const colorFor = (type: string) => colors[type] ?? "#6c757d";
 
-styleCharts();
+// The days are dates in UTC, so they are also named in UTC.
+const dayFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+const labels = data.days.map((day) => dayFormat.format(new Date(day)));
 
-new Chart(typesChart, {
-  type: "bar",
-  data: {
-    labels: data.transaction_types,
-    datasets: [{ data: data.amounts, backgroundColor: data.transaction_types.map(colorFor) }],
-  },
-  options: {
-    plugins: { legend: { display: false }, title: { display: true, text: "Transaction Analysis by Type" } },
-    scales: {
-      x: { title: { display: true, text: "Transaction Type" } },
-      y: { title: { display: true, text: "Points" } },
+drawForTheme(() => {
+  styleCharts();
+  for (const canvas of [balanceChart, dailyChart]) Chart.getChart(canvas)?.destroy();
+  const earned = themeValue("--chart-earned");
+
+  new Chart(balanceChart, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Balance",
+          data: data.balances,
+          backgroundColor: `${earned}1a`,
+          borderColor: earned,
+          fill: true,
+          // A balance stays the same until the next transaction.
+          stepped: true,
+          // One day has no line to draw, so it needs a dot.
+          pointRadius: data.balances.length === 1 ? 5 : 0,
+        },
+      ],
     },
-  },
-});
+    options: { scales: { y: { beginAtZero: true, border: { display: false }, ticks: { precision: 0 } } } },
+  });
 
-const types = Object.keys(data.type_amounts);
-new Chart(distributionChart, {
-  type: "pie",
-  data: { labels: types, datasets: [{ data: Object.values(data.type_amounts), backgroundColor: types.map(colorFor) }] },
-  options: { plugins: { title: { display: true, text: "Transaction Distribution" } } },
-});
-
-new Chart(dailyChart, {
-  type: "line",
-  data: {
-    labels: data.dates,
-    datasets: [{ data: data.daily_amounts, borderColor: "#0d6efd", backgroundColor: "#0d6efd" }],
-  },
-  options: {
-    plugins: { legend: { display: false }, title: { display: true, text: "Daily Points Activity" } },
-    scales: {
-      x: { title: { display: true, text: "Transaction Date" } },
-      y: { title: { display: true, text: "Points" } },
+  new Chart(dailyChart, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "Earned", data: data.earned, backgroundColor: earned, maxBarThickness: 24 },
+        {
+          label: "Redeemed",
+          data: data.redeemed.map((points) => -points),
+          backgroundColor: themeValue("--chart-redeemed"),
+          maxBarThickness: 24,
+        },
+      ],
     },
-  },
+    options: {
+      plugins: {
+        tooltip: {
+          callbacks: { label: ({ dataset, parsed }) => `${dataset.label}: ${Math.abs(parsed.y).toLocaleString()}` },
+        },
+      },
+      scales: { x: { stacked: true }, y: { stacked: true, border: { display: false }, ticks: { precision: 0 } } },
+    },
+  });
 });

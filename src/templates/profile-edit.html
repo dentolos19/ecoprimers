@@ -1,15 +1,13 @@
 {% extends "base.html" %} {% from "components/forms.html" import actions, area, field %} {% block title %}Edit Profile{%
 endblock %} {% block body %}
-<div class="d-flex justify-content-center container my-4">
-  <form class="card w-100 shadow" style="max-width: 600px" method="post" action="{{ url_for('profile_edit') }}">
-    <div class="card-body vstack gap-3">
-      <h1 class="card-title h4 m-0 text-center">Edit Profile</h1>
-      {{ field("email", "Email", form.email, type="email", autocomplete="email", maxlength=254) }} {{ field("name",
-      "Name", form.name, autocomplete="name", maxlength=100) }} {{ area("bio", "Bio", form.bio, required=false,
-      maxlength=1000) }} {{ field("birthday", "Birthday", form.birthday, type="date", required=false,
-      autocomplete="bday", max=current_date, hint="Only you can see your email and birthday.") }} {{
-      actions(url_for("profile"), "Save Changes") }}
-    </div>
+<div class="page page-narrow">
+  <form class="form-card" method="post" action="{{ url_for('profile_edit') }}">
+    <h1>Edit Profile</h1>
+    {{ field("name", "Name", form.name, autocomplete="name", maxlength=100) }} {{ area("bio", "Bio", form.bio,
+    required=false, rows=3, maxlength=1000) }} {{ field("email", "Email", form.email, type="email", autocomplete="email",
+    maxlength=254, hint="Only you can see this. Changing it signs you out on other devices.") }} {{ field("birthday",
+    "Birthday", form.birthday, type="date", required=false, autocomplete="bday", max=current_date, hint="Only you can see
+    this.") }} {{ actions(url_for("profile"), "Save Changes") }}
   </form>
 </div>
 {% endblock %}
