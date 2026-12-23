@@ -41,6 +41,7 @@ Workers Cache is on and starts empty with each deployment, so a response with a 
 | `AUTH_ACCOUNT_LIMIT` | 5 per minute  | The same routes, each per email address                                                 |
 | `AI_LIMIT`           | 10 per minute | OpenRouter requests per user: the assistant, task checks, and dashboard recommendations |
 | `EMAIL_LIMIT`        | 1 per minute  | Emails per address                                                                      |
+| `PUBLISH_LIMIT`      | 30 per minute | Posts, edits, comments, shares, and messages per user                                   |
 
 Production and other stages use separate namespaces, starting at 1400 and 1410, so reserve 1400 to 1499 for this app. See [0005](../decisions/0005-hardening-the-stack.md).
 
@@ -55,6 +56,8 @@ The app keeps SQLAlchemy models in [`lib/models.py`](../../src/lib/models.py) an
 - Follow the SQLite conventions: lowercase text UUIDs, ISO 8601 UTC timestamps with milliseconds, booleans as `0` and `1`, and JSON stored as text.
 - D1 has no interactive transactions or row locks. Reads run immediately, while writes wait until `session.commit()` and run as one atomic batch. A read in the same session does not see uncommitted writes, so commit before reading them back.
 - Write balance changes as SQL expressions, such as `User.points - price`, so they apply to the current value. When a write depends on a condition, add `guard(session, condition)` from [`lib/database.py`](../../src/lib/database.py) before it, with the condition as a SQLAlchemy expression rather than raw SQL; a false condition aborts the whole batch.
+- Add a row that must exist only once, such as a like or a sign-up, with `add_once(session, Model, ...)`. It checks again inside the batch, so a double click adds one row.
+- Search text with `contains(column, text)`. D1 fails on a `LIKE` pattern over 50 bytes, and `contains` also takes `%` and `_` literally.
 - Change the schema by adding a numbered SQL file to `migrations/`. Alchemy applies pending files on the next `just start` or `just deploy` and refuses edited ones, so never change an applied file. `tests/test_migrations.py` fails until the migrations match the models.
 - Tests run against in-memory SQLite and a fake D1 binding, so they need no services.
 
@@ -72,5 +75,7 @@ The backports check the exact version and each file's source hash, are safe to r
 ## Image Uploads
 
 Uploads are stored in the R2 bucket bound as `BUCKET`, keyed by a UUID and served from `/assets/<id>` by [`lib/storage.py`](../../src/lib/storage.py). Image uploads accept PNG, JPEG, and GIF contents up to 8 MB, and the stored type comes from the contents, never from the browser. Any other stored type is only offered as a download, and every asset is served with a `sandbox` policy, so an upload cannot run scripts on this site. Restricting the detected format also prevents EPS files renamed with an allowed extension from reaching the vulnerable EPS parser in Pillow 12.2 ([GHSA-pg7v-jwj7-p798](https://github.com/advisories/GHSA-pg7v-jwj7-p798)).
+
+[`lib/metadata.py`](../../src/lib/metadata.py) then removes the Exif, XMP, and text blocks of PNG and JPEG files, which can hold where a photo was taken. It copies whole blocks and decodes nothing, and it keeps the color profile and rotation. This happens before a photo is stored or sent to the AI provider. See [0008](../decisions/0008-photo-privacy-and-reuse.md).
 
 The backports do not include all security fixes in Pillow 13. The current upload validator opens and verifies images; it does not decode pixels, seek animation frames, transform, or encode images. Do not add those operations to the Worker without reassessing the older wheel. Review the [release notes](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html) when changing image handling or when a compatible Worker wheel becomes available.

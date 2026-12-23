@@ -12,23 +12,24 @@ Eco Primers encourages sustainable, eco-friendly habits by rewarding people for 
 ## Core Features
 
 - **Accounts**: Email sign-up and sign-in, Google sign-in, password reset with a link sent by email through Resend, and editable profiles with followers. Only the owner sees their email address and birthday.
-- **Events**: Browse events, view details, sign up, and withdraw.
-- **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points. Each task rewards a member once a day, counted in UTC.
+- **Home**: Visitors see how points work. Members see their points, the next reward, today's tasks, and their events.
+- **Events**: Browse upcoming and past events, view details, sign up, and withdraw. Sign-up closes when the event's date has passed in UTC.
+- **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points. Each task rewards a member once a day, counted in UTC, and each photo earns points once, whoever sends it.
 - **Rewards**: Members redeem points for reward products, protected by Cloudflare Turnstile.
 - **Transactions**: Members view their point transactions, see a transaction dashboard, and export transactions to an Excel file.
-- **Community**: Members create, edit, delete, like, comment on, save, and share posts, and follow other members.
+- **Community**: Members create, edit, delete, like, comment on, save, and share posts, and follow other members. Each member can publish 30 posts, comments, shares, and messages a minute.
 - **Messaging**: Direct messages between members with real-time delivery over WebSockets, message search, and restoring deleted messages.
 - **Assistant**: Eco Bot, an AI assistant that gives sustainability tips.
 - **News and weather**: Environmental news from NewsAPI and current weather from OpenWeather. When one is down, only its own section says so.
-- **Donations**: A donation form that accepts amounts from S$0.50 to S$999,999.00 and shows a thank-you message.
-- **Administration**: A dashboard with engagement analytics and AI-generated recommendations, plus create, edit, and delete pages for users, events, tasks, and products. Transactions can be viewed and deleted.
+- **Donations**: A donation form that accepts amounts from S$0.50 to S$999,999.00 and shows a thank-you message. The page says that nothing is charged.
+- **Administration**: A dashboard with engagement analytics and AI-generated recommendations, plus create, edit, and delete pages for users, events, tasks, and products. Transactions can be viewed and deleted, which leaves the member's points as they are. Administrators cannot delete their own account or remove their own role.
 - **Themes**: Light and dark follow the system, and members can pick one for their session.
 
 ## Scope
 
 - Routes are defined in [`src/routes.py`](src/routes.py) and [`src/routing/`](src/routing/), and data models in [`src/lib/models.py`](src/lib/models.py).
 - AI features use OpenRouter with the prompts in [`src/prompts/`](src/prompts/).
-- Uploaded images are stored in Cloudflare R2 and limited to PNG, JPEG, and GIF up to 8 MB.
+- Uploaded images are stored in Cloudflare R2 and limited to PNG, JPEG, and GIF up to 8 MB. The location and other metadata of PNG and JPEG photos are removed first.
 
 ### Out of Scope
 
