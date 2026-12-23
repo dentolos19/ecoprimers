@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
+from PIL.PngImagePlugin import PngInfo
 from support import AppTestCase, image_bytes
 from werkzeug.datastructures import FileStorage
 
@@ -33,6 +34,51 @@ class ImageValidationTests(unittest.TestCase):
                 )
                 _, content_type = storage.read_image(upload)
                 self.assertEqual(content_type, f"image/{image_format.lower()}")
+
+    def read(self, data: bytes) -> bytes:
+        return storage.read_image(FileStorage(stream=io.BytesIO(data)))[0]
+
+    def test_a_photo_loses_its_location_but_stays_upright(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        exif[0x010F] = "SECRET CAMERA"
+        exif.get_ifd(0x8825)[2] = (1.0, 17.0, 30.0)
+        original = Image.effect_noise((40, 30), 80).convert("RGB")
+        data = io.BytesIO()
+        original.save(
+            data, "JPEG", exif=exif, comment=b"SECRET COMMENT", icc_profile=b"profile"
+        )
+        # Phones add a second picture with its own metadata after the end of the first.
+        stripped = self.read(data.getvalue() + b"\xff\xd8SECRET FRAME\xff\xd9")
+        self.assertNotIn(b"SECRET", stripped)
+        with Image.open(io.BytesIO(stripped)) as image:
+            self.assertEqual(dict(image.getexif()), {0x0112: 6})
+            self.assertEqual(image.info["icc_profile"], b"profile")
+            with Image.open(data) as before:
+                self.assertEqual(image.tobytes(), before.tobytes())
+
+    def test_a_progressive_photo_keeps_every_scan(self):
+        data = io.BytesIO()
+        Image.effect_noise((64, 64), 80).save(data, "JPEG", progressive=True)
+        with (
+            Image.open(io.BytesIO(self.read(data.getvalue()))) as image,
+            Image.open(data) as before,
+        ):
+            self.assertEqual(image.tobytes(), before.tobytes())
+
+    def test_a_png_loses_its_text(self):
+        text = PngInfo()
+        text.add_text("Author", "SECRET")
+        text.add_itxt("Place", "SECRET")
+        exif = Image.Exif()
+        exif[0x010F] = "SECRET"
+        original = Image.new("RGBA", (4, 4), (10, 200, 30, 90))
+        data = io.BytesIO()
+        original.save(data, "PNG", pnginfo=text, exif=exif)
+        stripped = self.read(data.getvalue())
+        self.assertNotIn(b"SECRET", stripped)
+        with Image.open(io.BytesIO(stripped)) as image:
+            self.assertEqual(image.tobytes(), original.tobytes())
 
     def test_rejects_anything_else(self):
         eps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 1 1\n%%EndComments\nshowpage\n%%EOF\n"

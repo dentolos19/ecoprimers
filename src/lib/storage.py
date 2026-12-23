@@ -7,7 +7,7 @@ from flask import Flask, Response, abort
 from PIL import Image, UnidentifiedImageError
 from werkzeug.datastructures import FileStorage
 
-from lib import env
+from lib import env, metadata
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 # Pillow's format names. `MPO` is a JPEG with a second frame, which many phones take.
@@ -32,7 +32,10 @@ def init(app: Flask) -> None:
 
 
 def read_image(file: FileStorage) -> tuple[bytes, str]:
-    """Returns an upload's bytes and the type of image they hold. The browser's name and type are not trusted."""
+    """Returns an upload's bytes without metadata, and the type of image they hold.
+
+    The browser's name and type are not trusted.
+    """
     data = file.stream.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
         raise InvalidImage
@@ -49,7 +52,7 @@ def read_image(file: FileStorage) -> tuple[bytes, str]:
         Image.DecompressionBombError,
     ) as error:
         raise InvalidImage from error
-    return data, content_type
+    return metadata.strip(data), content_type
 
 
 def upload_image(file: FileStorage) -> str:
