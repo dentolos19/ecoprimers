@@ -15,8 +15,8 @@ const workerName = "ecoprimers";
 const productionStage = "production";
 const infisicalProject = "ecoprimers";
 const domain = "ecoprimers.dennise.me";
-// The name the app shows to OpenRouter and in the email sender, and the address it sends email from.
-const displayName = "Eco Primers";
+const title = "Eco Primers";
+// The address the app sends email from.
 const senderEmail = "apps@dennise.me";
 
 // Cloudflare's documented Turnstile test keys: the widget always passes and works on any hostname. Every stage other
@@ -42,6 +42,9 @@ const names = Effect.gen(function* () {
 
 const secret = (key: string) => Config.Redacted(key);
 
+/** Resources that hold data or state are protected in production, so a replacing edit or a destroy fails at plan time. */
+const protectProduction = Alchemy.RemovalPolicy.protect(Effect.map(Stack, ({ stage }) => stage === productionStage));
+
 export const Database = Effect.gen(function* () {
   const { stage } = yield* Stack;
   const name = yield* names;
@@ -50,32 +53,31 @@ export const Database = Effect.gen(function* () {
     migrations: "./migrations",
     // Production keeps its own content; every other stage starts with the demo events, products, and tasks.
     importFiles: stage === productionStage ? [] : ["./scripts/seed.sql"],
-  }).pipe(Alchemy.RemovalPolicy.protect(stage === productionStage));
+  }).pipe(protectProduction);
 });
 
 export const Bucket = Effect.gen(function* () {
-  const { stage } = yield* Stack;
   const name = yield* names;
-  return yield* Cloudflare.R2.Bucket("Bucket", { name: name() }).pipe(
-    Alchemy.RemovalPolicy.protect(stage === productionStage),
-  );
+  return yield* Cloudflare.R2.Bucket("Bucket", { name: name() }).pipe(protectProduction);
 });
 
 export const App = Effect.gen(function* () {
   const { stage } = yield* Stack;
   const name = yield* names;
   const production = stage === productionStage;
+  const development = process.env.ALCHEMY_DEV === "true";
+  // Production keeps its custom domain and never resolves to `workers.dev`. Every other stage uses the URL the Worker is
+  // served at, which is `workers.dev` when deployed and the local server under `alchemy dev`.
+  const url = production ? `https://${domain}` : Cloudflare.Worker.URL;
+  // `alchemy dev` and deployed test stages say which they are, so their OpenRouter requests and emails are told apart
+  // from production's.
+  const sender = production ? title : `${title} (${development ? "Development" : "Preview"})`;
   // Production gets its own widget, whose keys never leave Cloudflare and Alchemy's encrypted state. The widget
   // covers subdomains, so it only lists the app's domain.
   const turnstile = production
     ? yield* Cloudflare.Turnstile.Widget("Turnstile", { name: name("turnstile"), domains: [domain], mode: "managed" })
     : undefined;
   const namespace = production ? rateLimitNamespaces.production : rateLimitNamespaces.other;
-  // Production uses the plain name. `alchemy dev` and deployed test stages say which they are, so their OpenRouter
-  // requests and emails are told apart from production's.
-  const title = production
-    ? displayName
-    : `${displayName} (${process.env.ALCHEMY_DEV === "true" ? "Development" : "Preview"})`;
   const database = yield* Database;
   const bucket = yield* Bucket;
   return yield* Cloudflare.Worker("App", {
@@ -106,14 +108,12 @@ export const App = Effect.gen(function* () {
       NEWS_API_KEY: secret("NEWS_API_KEY"),
       OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
       OPENROUTER_MODEL: secret("OPENROUTER_MODEL"),
-      // Production keeps its custom domain and never resolves to `workers.dev`. Every other stage uses the URL the
-      // Worker is served at, which is `workers.dev` when deployed and the local server under `alchemy dev`.
-      OPENROUTER_REFERER: production ? `https://${domain}` : Cloudflare.Worker.URL,
-      OPENROUTER_TITLE: title,
+      OPENROUTER_REFERER: url,
+      OPENROUTER_TITLE: sender,
       OPENWEATHER_API_KEY: secret("OPENWEATHER_API_KEY"),
       RESEND_API_KEY: secret("RESEND_API_KEY"),
       RESEND_FROM_EMAIL: senderEmail,
-      RESEND_FROM_NAME: title,
+      RESEND_FROM_NAME: sender,
       SECRET_KEY: secret("SECRET_KEY"),
       TURNSTILE_SECRET_KEY: turnstile?.secret ?? Redacted.make(turnstileTestSecretKey),
       TURNSTILE_SITE_KEY: turnstile?.sitekey ?? turnstileTestSiteKey,
@@ -132,7 +132,7 @@ export const App = Effect.gen(function* () {
       // Fans direct messages out to WebSockets. The class is `Room` in `src/lib/room.py`.
       ROOMS: Cloudflare.DurableObject("Room"),
     },
-  }).pipe(Alchemy.RemovalPolicy.protect(production));
+  }).pipe(protectProduction);
 });
 
 export default Alchemy.Stack(
