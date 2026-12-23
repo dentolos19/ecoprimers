@@ -5,7 +5,6 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
   "authlib",
   "flask",
-  "newsapi-python",
   "openai",
   "pillow",
   "pycryptodome",
