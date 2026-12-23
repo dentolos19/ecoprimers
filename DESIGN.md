@@ -23,6 +23,7 @@
 - The navigation bar is a responsive Bootstrap navbar on `bg-secondary-subtle` that collapses on small screens.
 - Admin pages extend [`admin/base.html`](src/templates/admin/base.html), which adds a narrow icon sidebar with tooltips.
 - Content is built mostly from cards, forms, list groups, and flex utilities.
+- Every page ends with a slim notice that the app is a concept, not for use in real situations. It is the last row of the app shell, so it never covers content.
 
 ## Components
 
