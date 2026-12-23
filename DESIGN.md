@@ -39,7 +39,7 @@ The leaf, with two opposite corners rounded, marks living things: photos, member
 
 ## Theming
 
-- `<html>` always has `data-bs-theme` set to `light` or `dark`. It follows the system until the member picks a theme in the account menu, which the session remembers. A small script in `base.html` applies the system theme before the page paints.
+- `<html>` always has `data-bs-theme` set to `light` or `dark`. It follows the system until the member picks a theme in the account menu, which the session remembers. [`theme.ts`](src/client/theme.ts) applies the system theme before the page paints.
 - Give a token a dark value in `theme.css` instead of writing `[data-bs-theme="dark"]` rules in components.
 
 ## Layout

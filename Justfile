@@ -5,7 +5,7 @@ set dotenv-override
 environment := ""
 dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
 stage := if environment == "" { "production" } else { environment }
-client := "src/client/base.ts src/client/chat.ts src/client/community.ts src/client/dashboard.ts src/client/messages.ts src/client/rewards.ts src/client/transaction-dashboard.ts src/client/utils.ts"
+client := "src/client/base.ts src/client/chat.ts src/client/community.ts src/client/dashboard.ts src/client/messages.ts src/client/rewards.ts src/client/theme.ts src/client/transaction-dashboard.ts src/client/utils.ts"
 
 setup: install build
 
@@ -16,13 +16,13 @@ install:
 start: build
     #!/usr/bin/env bash
     set -euo pipefail
-    bun build {{ client }} --outdir public/static/js --target browser --format esm --watch &
+    bun build {{ client }} --root src/client --outdir public/static/js --target browser --format esm --watch &
     watcher_pid=$!
     trap 'kill "$watcher_pid" 2>/dev/null || true; wait "$watcher_pid" 2>/dev/null || true' EXIT
     bun x alchemy dev
 
 build:
-    bun build {{ client }} --outdir public/static/js --target browser --format esm
+    bun build {{ client }} --root src/client --outdir public/static/js --target browser --format esm
     uv run python scripts/vendor.py
 
 check:

@@ -10,7 +10,10 @@ from lib.log import log_error
 
 # The same set as the owner's other apps. `public/_headers` repeats it for static files, which skip the Worker.
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    "Content-Security-Policy": (
+        "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; "
+        "script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com"
+    ),
     "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Strict-Transport-Security": "max-age=31536000",

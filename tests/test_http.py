@@ -38,6 +38,19 @@ class ResponseTests(AppTestCase):
         )
         self.assertEqual(headers, SECURITY_HEADERS)
 
+    def test_csp_restricts_scripts_without_unsafe_inline(self):
+        csp = SECURITY_HEADERS["Content-Security-Policy"]
+        self.assertIn("script-src 'self'", csp)
+        self.assertNotIn("unsafe-inline", csp)
+        self.assertNotIn("unsafe-eval", csp)
+        for path in (ROOT / "src" / "templates").rglob("*.html"):
+            text = path.read_text()
+            for match in re.finditer(r"<script([^>]*)>", text):
+                attrs = match.group(1)
+                if "src=" in attrs or 'type="application/json"' in attrs:
+                    continue
+                self.fail(f"Inline executable <script> found in {path.name}: {attrs!r}")
+
     def test_a_failure_is_a_generic_500_with_a_structured_log(self):
         secret = "SELECT password FROM users"
         browser = self.browser("alice")
