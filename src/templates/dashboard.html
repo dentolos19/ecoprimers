@@ -1,20 +1,20 @@
-{% extends "base.html" %} {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% extends "base.html" %} {% block title %}Points Dashboard{% endblock %} {% block scripts %}
+{% include "components/chart.html" %}
 <script id="transaction-chart-data" type="application/json">
   {{ chart_data | tojson }} {# nosemgrep: generic.html-templates.security.var-in-script-tag.var-in-script-tag -- tojson escapes it as JSON data #}
 </script>
 <script type="module" src="{{ static('js/transaction-dashboard.js') }}"></script>
 {% endblock %} {% block body %}
 <div class="container mt-4">
-  <h2 class="mb-4 text-center">User Dashboard</h2>
+  <h1 class="h2 mb-4 text-center">Points Dashboard</h1>
 
   <!-- KPI Cards -->
-  <div class="row mb-4">
+  <div class="row g-3 mb-4">
     <div class="col-md-4">
       <div class="card h-100 text-center shadow-sm">
         <div class="card-body">
-          <h5 class="card-title">Total Earned</h5>
-          <p class="text-success display-4">+{{ total_earned }}</p>
+          <h2 class="card-title h5">Total Earned</h2>
+          <p class="text-success-emphasis display-4">+{{ total_earned }}</p>
           <small class="text-body-secondary">points</small>
         </div>
       </div>
@@ -22,8 +22,8 @@
     <div class="col-md-4">
       <div class="card h-100 text-center shadow-sm">
         <div class="card-body">
-          <h5 class="card-title">Net Balance</h5>
-          <p class="text-primary display-4">{{ net_transactions }}</p>
+          <h2 class="card-title h5">Net Balance</h2>
+          <p class="text-primary-emphasis display-4">{{ net_transactions }}</p>
           <small class="text-body-secondary">points</small>
         </div>
       </div>
@@ -31,8 +31,8 @@
     <div class="col-md-4">
       <div class="card h-100 text-center shadow-sm">
         <div class="card-body">
-          <h5 class="card-title">Total Redeemed</h5>
-          <p class="text-danger display-4">-{{ total_redeemed }}</p>
+          <h2 class="card-title h5">Total Redeemed</h2>
+          <p class="text-danger-emphasis display-4">{{ "-" if total_redeemed }}{{ total_redeemed }}</p>
           <small class="text-body-secondary">points</small>
         </div>
       </div>
@@ -40,35 +40,35 @@
   </div>
 
   <!-- Statistics Cards -->
-  <div class="row mb-4">
-    <div class="col-md-3">
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
       <div class="card text-center shadow-sm">
         <div class="card-body">
-          <h6 class="card-title">Average Transaction</h6>
+          <h2 class="card-title h6">Average Transaction</h2>
           <p class="mb-0">{{ "%.2f"|format(stats.avg_transaction) }}</p>
         </div>
       </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
       <div class="card text-center shadow-sm">
         <div class="card-body">
-          <h6 class="card-title">Largest Transaction</h6>
+          <h2 class="card-title h6">Largest Transaction</h2>
           <p class="mb-0">{{ stats.max_transaction }}</p>
         </div>
       </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
       <div class="card text-center shadow-sm">
         <div class="card-body">
-          <h6 class="card-title">Total Transactions</h6>
+          <h2 class="card-title h6">Total Transactions</h2>
           <p class="mb-0">{{ stats.total_transactions }}</p>
         </div>
       </div>
     </div>
-    <div class="col-md-3">
+    <div class="col-6 col-md-3">
       <div class="card text-center shadow-sm">
         <div class="card-body">
-          <h6 class="card-title">Daily Average</h6>
+          <h2 class="card-title h6">Daily Average</h2>
           <p class="mb-0">{{ "%.2f"|format(stats.daily_average) }}</p>
         </div>
       </div>
@@ -80,14 +80,14 @@
     <div class="col-md-6">
       <div class="card mb-4 shadow-sm">
         <div class="card-body">
-          <canvas id="transaction-types-chart"></canvas>
+          <canvas id="transaction-types-chart" role="img" aria-label="Points per transaction"></canvas>
         </div>
       </div>
     </div>
     <div class="col-md-6">
       <div class="card mb-4 shadow-sm">
         <div class="card-body">
-          <canvas id="transaction-distribution-chart"></canvas>
+          <canvas id="transaction-distribution-chart" role="img" aria-label="Points earned and redeemed"></canvas>
         </div>
       </div>
     </div>
@@ -96,15 +96,13 @@
   <!-- Line Chart -->
   <div class="card mb-4 shadow-sm">
     <div class="card-body">
-      <canvas id="daily-points-chart"></canvas>
+      <canvas id="daily-points-chart" role="img" aria-label="Points per day"></canvas>
     </div>
   </div>
 
   <!-- Back Button -->
   <div class="mb-4 text-center">
-    <a href="{{ url_for('transactions') }}" class="btn btn-primary">
-      <i class="fas fa-arrow-left"></i> Back to Transactions
-    </a>
+    <a class="btn btn-secondary" href="{{ url_for('transactions') }}">Back to Transactions</a>
   </div>
 </div>
 {% endblock %}

@@ -1,10 +1,27 @@
 <!doctype html>
-<html lang="en" data-bs-theme="{{ 'dark' if dark_mode_enabled else 'light' }}">
+<html lang="en" data-bs-theme="{{ 'dark' if dark_mode else 'light' }}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Eco Primers</title>
+    <title>{% block title %}{% endblock %}{{ " - Eco Primers" if self.title() | trim else "Eco Primers" }}</title>
+    <meta
+      name="description"
+      content="Eco Primers rewards sustainable habits with green events, tasks, and a community that shares its progress."
+    />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/png" href="{{ static('icon.png') }}" />
+
+    {% if dark_mode is none %}
+    <!-- Follows the system theme until the user picks one. Runs before the page paints, so it never flashes. -->
+    <script>
+      const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+      const applyTheme = () => {
+        document.documentElement.dataset.bsTheme = systemTheme.matches ? "dark" : "light";
+      };
+      applyTheme();
+      systemTheme.addEventListener("change", applyTheme);
+    </script>
+    {% endif %}
 
     <!-- Bootstrap -->
     <link
@@ -36,10 +53,7 @@
     <link rel="stylesheet" href="{{ static('css/base.css') }}" />
     <link rel="stylesheet" href="{{ static('css/utilities.css') }}" />
     <link rel="stylesheet" href="{{ static('css/fun.css') }}" />
-    {% if dark_mode_enabled %}
-    <link rel="stylesheet" href="{{ static('css/base-dark.css') }}" />
-    <link rel="stylesheet" href="{{ static('css/fun-dark.css') }}" />
-    {% endif %} {% block styles %} {% endblock %}
+    {% block styles %} {% endblock %}
 
     <!-- Custom Scripts -->
     <script type="module" src="{{ static('js/base.js') }}"></script>
@@ -47,20 +61,11 @@
   </head>
 
   <body>
-    <!-- Main Application -->
-    <main class="app">
-      {% include "components/navigation.html" %} {% include "components/flash.html" %} {% include
-      "components/toast.html" %}
-      <div class="body">{% block body %} {% endblock %}</div>
-    </main>
-
-    <!-- jQuery -->
-    <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/jquery/4.0.0-beta.2/jquery.min.js"
-      integrity="sha512-JobWAqYk5CSjWuVV3mxgS+MmccJqkrBaDhk8SKS1BW+71dJ9gzascwzW85UwGhxiSyR7Pxhu50k+Nl3+o5I49A=="
-      crossorigin="anonymous"
-      referrerpolicy="no-referrer"
-    ></script>
+    <div class="app">
+      {% include "components/navigation.html" %} {% include "components/toast.html" %}
+      <main class="body">{% block body %} {% endblock %}</main>
+      {% include "components/confirm.html" %}
+    </div>
 
     <!-- Bootstrap -->
     <script

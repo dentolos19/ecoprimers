@@ -9,35 +9,43 @@ import tempfile
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
+from support import AppTestCase, image_bytes
 from werkzeug.datastructures import FileStorage
 
-import main
-from routing.engagement import is_valid_image
+from lib import storage
 from scripts.patch_pillow import PATCH_FILES, patch_pillow
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ImageValidationTests(unittest.TestCase):
-    def test_supported_formats_and_disguised_eps(self):
-        self.assertIsNotNone(main.app)
+    def test_the_content_decides_the_type(self):
         for image_format in ("PNG", "JPEG", "GIF"):
             with self.subTest(image_format=image_format):
-                data = io.BytesIO()
-                Image.new("RGB", (1, 1)).save(data, format=image_format)
-                data.seek(0)
-                upload = FileStorage(stream=data, filename="upload.png")
-                self.assertTrue(is_valid_image(upload))
-                self.assertEqual(upload.stream.tell(), 0)
+                upload = FileStorage(
+                    stream=io.BytesIO(image_bytes(image_format)),
+                    filename="page.html",
+                    content_type="text/html",
+                )
+                _, content_type = storage.read_image(upload)
+                self.assertEqual(content_type, f"image/{image_format.lower()}")
 
+    def test_rejects_anything_else(self):
         eps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 1 1\n%%EndComments\nshowpage\n%%EOF\n"
         self.assertEqual(Image.open(io.BytesIO(eps)).format, "EPS")
-        self.assertFalse(
-            is_valid_image(FileStorage(stream=io.BytesIO(eps), filename="upload.png"))
-        )
+        for data in (eps, b"", b"<svg/>", b"<script>alert(1)</script>"):
+            upload = FileStorage(
+                stream=io.BytesIO(data), filename="x.png", content_type="image/png"
+            )
+            with self.assertRaises(storage.InvalidImage):
+                storage.read_image(upload)
+        large = image_bytes() + b"0" * storage.MAX_IMAGE_BYTES
+        with self.assertRaises(storage.InvalidImage):
+            storage.read_image(FileStorage(stream=io.BytesIO(large)))
 
     def test_worker_backports_and_guards(self):
         vendor = ROOT / "src" / "python_modules" / "PIL"
@@ -174,6 +182,36 @@ class ImageValidationTests(unittest.TestCase):
                 patch_pillow(package)
             (package / "_version.py").write_text('__version__ = "13.0.0"\n')
             patch_pillow(package)
+
+
+class AssetTests(AppTestCase):
+    def test_only_images_display_and_nothing_runs(self):
+        stored = {
+            "image": ("image/png", "inline", "image/png"),
+            "page": ("text/html", "attachment", "application/octet-stream"),
+            "drawing": ("image/svg+xml", "attachment", "application/octet-stream"),
+        }
+
+        def get(asset_id):
+            if asset_id not in stored:
+                return None
+            return SimpleNamespace(
+                httpMetadata={"contentType": stored[asset_id][0]},
+                arrayBuffer=lambda: b"data",
+            )
+
+        browser = self.browser(BUCKET=SimpleNamespace(get=get))
+        for asset_id, (_, disposition, content_type) in stored.items():
+            with self.subTest(asset_id=asset_id):
+                response = browser.get(f"/assets/{asset_id}")
+                self.assertEqual(response.data, b"data")
+                self.assertEqual(response.headers["Content-Type"], content_type)
+                self.assertEqual(response.headers["Content-Disposition"], disposition)
+                self.assertIn("sandbox", response.headers["Content-Security-Policy"])
+                self.assertIn("immutable", response.headers["Cache-Control"])
+        missing = browser.get("/assets/missing")
+        self.assertEqual(missing.status_code, 404)
+        self.assertEqual(missing.headers["Cache-Control"], "no-store")
 
 
 if __name__ == "__main__":

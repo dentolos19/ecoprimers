@@ -3,164 +3,161 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from flask import session
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError
+from support import AppTestCase, FakeLimiter, image_bytes, limiters
 
-from lib.database import sqlite_engine
-from lib.models import Base, Product, Task, Transaction, User
-from main import app
-from routing.engagement import redeem_reward, tasks_verify, test_secret_key
+from lib.ai import AIUnavailable
+from lib.models import Product, Task, TaskStatus, Transaction, User
+from routing.engagement import test_secret_key
 
 
-class RewardRedemptionTests(unittest.TestCase):
+class EngagementTestCase(AppTestCase):
+    def points(self) -> int:
+        return self.fetch(User, "alice").points
+
+    def transactions(self) -> list[Transaction]:
+        self.db.rollback()
+        return self.db.query(Transaction).all()
+
+
+class RewardRedemptionTests(EngagementTestCase):
     def setUp(self):
-        self.engine = sqlite_engine()
-        Base.metadata.create_all(
-            self.engine,
-            tables=[
-                Base.metadata.tables[name]
-                for name in ("users", "products", "tasks", "transactions")
-            ],
+        super().setUp()
+        self.add(Product(id="item", name="Reward", points=60, stock=2))
+        self.secret = self.start(
+            patch("routing.engagement.env.get", return_value="test-secret")
         )
-        self.db = Session(self.engine, expire_on_commit=False)
-        self.db.add_all(
-            [
-                User(
-                    id="alice",
-                    email="alice@example.test",
-                    name="Alice",
-                    password="unused",
-                    points=100,
-                ),
-                Product(id="item", name="Reward", points=60, stock=2),
-                Task(
-                    id="task",
-                    name="Task",
-                    description="Description",
-                    points=20,
-                    criteria="Criteria",
-                ),
-            ]
-        )
-        self.db.commit()
-        self.previous_secret = app.secret_key
-        app.secret_key = "test-secret"
-        self.patches = [
-            patch("routing.engagement.sql", SimpleNamespace(session=self.db)),
-            patch("routing.engagement.env.get", return_value="test-secret"),
+        self.answer = {
+            "success": True,
+            "action": "redeem-reward",
+            "hostname": "localhost",
+        }
+        self.start(
             patch(
                 "routing.engagement.requests.post",
-                return_value=SimpleNamespace(
-                    ok=True,
-                    json=lambda: {
-                        "success": True,
-                        "action": "redeem-reward",
-                        "hostname": "localhost",
-                    },
+                side_effect=lambda *args, **options: SimpleNamespace(
+                    ok=True, json=lambda: self.answer
                 ),
-            ),
-        ]
-        for active in self.patches:
-            active.start()
+            )
+        )
 
-    def tearDown(self):
-        for active in reversed(self.patches):
-            active.stop()
-        app.secret_key = self.previous_secret
-        self.db.close()
-        self.engine.dispose()
-
-    def redeem(self):
-        with app.test_request_context(
-            "/engagement/redeem/item",
-            method="POST",
-            data={
-                "cf-turnstile-response": "token",
-                "reward_cost": "-500",
-                "reward_name": "forged",
-            },
-        ):
-            session["user_id"] = "alice"
-            self.assertEqual(redeem_reward("item").status_code, 302)
+    def redeem(self, **form):
+        form = {"cf-turnstile-response": "token", "reward_cost": "-500"} | form
+        response = self.browser("alice").post("/engagement/redeem/item", data=form)
+        self.assertEqual(response.status_code, 302)
 
     def test_uses_stored_price_and_prevents_insufficient_redemption(self):
-        self.redeem()
-        self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 40)
-        self.assertEqual(self.db.query(Product).filter_by(id="item").one().stock, 1)
-        transaction = self.db.query(Transaction).one()
-        self.assertEqual(transaction.amount, 60)
-        self.assertEqual(
-            transaction.description, "Points deducted by redeeming reward Reward."
-        )
+        for _ in range(2):
+            self.redeem()
+            self.assertEqual(self.points(), 40)
+            self.assertEqual(self.fetch(Product, "item").stock, 1)
+            transaction = self.transactions()
+            self.assertEqual([item.amount for item in transaction], [60])
 
-        self.redeem()
-        self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 40)
-        self.assertEqual(self.db.query(Product).filter_by(id="item").one().stock, 1)
-        self.assertEqual(self.db.query(Transaction).count(), 1)
+    def test_needs_a_valid_turnstile_answer(self):
+        self.redeem(**{"cf-turnstile-response": ""})
+        for change in (
+            {"success": False},
+            {"action": "other"},
+            {"hostname": "attacker.example"},
+        ):
+            with self.subTest(change=change), patch.dict(self.answer, change):
+                self.redeem()
+        self.assertEqual(self.points(), 100)
 
     def test_test_secret_skips_action_and_hostname_checks(self):
-        answer = SimpleNamespace(
-            ok=True, json=lambda: {"success": True, "hostname": "example.com"}
-        )
+        self.answer = {"success": True, "hostname": "example.com"}
         for secret, points in (("test-secret", 100), (test_secret_key, 40)):
-            with (
-                self.subTest(secret=secret),
-                patch("routing.engagement.env.get", return_value=secret),
-                patch("routing.engagement.requests.post", return_value=answer),
-            ):
-                self.redeem()
-            self.assertEqual(
-                self.db.query(User).filter_by(id="alice").one().points, points
-            )
+            self.secret.return_value = secret
+            self.redeem()
+            self.assertEqual(self.points(), points)
 
     def test_rejects_negative_stored_price(self):
-        self.db.query(Product).filter_by(id="item").one().points = -1
+        self.fetch(Product, "item").points = -1
         self.db.commit()
         self.redeem()
-        self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 100)
-        self.assertEqual(self.db.query(Product).filter_by(id="item").one().stock, 2)
-        self.assertEqual(self.db.query(Transaction).count(), 0)
+        self.assertEqual(self.points(), 100)
+        self.assertEqual(self.transactions(), [])
 
-    def verify_task(self):
-        with (
-            patch("routing.engagement.storage.check_format", return_value=True),
-            patch("routing.engagement.is_valid_image", return_value=True),
-            patch("routing.engagement.load", return_value="{criteria}"),
+
+class TaskRewardTests(EngagementTestCase):
+    def setUp(self):
+        super().setUp()
+        self.add(
+            Task(
+                id="task",
+                name="Task",
+                description="Description",
+                points=20,
+                criteria="Criteria",
+            )
+        )
+        self.analyze = self.start(
             patch(
                 "routing.engagement.ai.analyze_image",
                 return_value={"answer": True, "reasoning": "ok"},
-            ),
-            patch("routing.engagement.render_template", return_value="status"),
-            app.test_request_context(
-                "/engagement/tasks/task",
-                method="POST",
-                data={"image": (io.BytesIO(b"image"), "image.png")},
-            ),
+            )
+        )
+
+    def verify(self, image: bytes | None = None, bindings=None):
+        return self.browser("alice", **(bindings or {})).post(
+            "/engagement/tasks/task",
+            data={"image": (io.BytesIO(image or image_bytes()), "image.png")},
+        )
+
+    def test_a_task_rewards_once_a_day(self):
+        self.assertEqual(self.verify().status_code, 200)
+        self.assertEqual(self.points(), 120)
+        self.assertEqual(self.verify().status_code, 302)
+        self.assertEqual(self.points(), 120)
+        self.assertEqual([item.amount for item in self.transactions()], [20])
+        # The second attempt does not pay for another AI request.
+        self.analyze.assert_called_once()
+
+        status = self.db.query(TaskStatus).one()
+        status.updated_at = status.updated_at.replace(year=2020)
+        self.db.commit()
+        self.verify()
+        self.assertEqual(self.points(), 140)
+        self.assertEqual(self.db.query(TaskStatus).one().attempts, 2)
+
+    def test_simultaneous_verifications_reward_once(self):
+        def finish_another_first(*args):
+            self.analyze.side_effect = None
+            self.verify()
+            return {"answer": True}
+
+        self.analyze.side_effect = finish_another_first
+        self.verify()
+        self.assertEqual(self.points(), 120)
+
+    def test_only_a_json_true_is_accepted(self):
+        for answer in (False, "false", "true", 1, None):
+            with self.subTest(answer=answer):
+                self.analyze.return_value = {"answer": answer}
+                self.assertIn("Task Not Accepted", self.verify().text)
+        self.assertEqual(self.points(), 100)
+
+    def test_rejected_requests_redirect_to_a_local_path_without_an_ai_request(self):
+        for image, bindings in (
+            (b"not an image", None),
+            (None, limiters(AI_LIMIT=FakeLimiter(allowed=False))),
         ):
-            session["user_id"] = "alice"
-            self.assertEqual(tasks_verify("task"), "status")
+            response = self.verify(image, bindings)
+            self.assertEqual(response.headers["Location"], "/engagement/tasks/task")
+        self.analyze.assert_not_called()
 
-    def test_rejected_upload_redirects_to_a_local_path(self):
-        with app.test_request_context(
-            "/engagement/tasks/task?next=https://attacker.example",
-            base_url="http://attacker.example",
-            method="POST",
-        ):
-            session["user_id"] = "alice"
-            response = tasks_verify("task")
-        self.assertEqual(response.headers["Location"], "/engagement/tasks/task")
+    def test_an_outage_changes_nothing(self):
+        self.analyze.side_effect = AIUnavailable
+        self.assertEqual(self.verify().status_code, 302)
+        self.assertEqual(self.points(), 100)
 
-    def test_task_credit_and_transaction_commit_together(self):
-        self.verify_task()
-        self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 120)
-        self.assertEqual(self.db.query(Transaction).one().amount, 20)
-
-    def test_task_credit_rolls_back_if_transaction_fails(self):
-        with patch.object(self.db, "add", side_effect=SQLAlchemyError("failed")):
-            self.verify_task()
-        self.assertEqual(self.db.query(User).filter_by(id="alice").one().points, 100)
-        self.assertEqual(self.db.query(Transaction).count(), 0)
+    def test_a_failed_commit_gives_no_points(self):
+        failure = OperationalError("statement", {}, Exception("failed"))
+        with patch("sqlalchemy.orm.Session.commit", side_effect=failure):
+            self.assertEqual(self.verify().status_code, 302)
+        self.assertEqual(self.points(), 100)
+        self.assertEqual(self.transactions(), [])
 
 
 if __name__ == "__main__":

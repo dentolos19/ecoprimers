@@ -1,135 +1,96 @@
-{% extends "base.html" %} {% block body %}
-<div class="container-fluid d-flex gap-2 py-3">
-  <div class="card" style="width: 40%">
-    <div class="card-body bg-body-tertiary d-flex justify-content-between align-items-center">
-      <div>
-        <h4 class="card-title m-0">Profile</h4>
-      </div>
+{% extends "base.html" %} {% block title %}{{ user.name }}{% endblock %} {% block body %} {% macro stat(icon, count,
+label, href) %}
+<{{ "a" if href else "div" }} class="card text-decoration-none flex-fill" {% if href %}href="{{ href }}"{% endif %}>
+  <span class="card-body d-flex justify-content-between align-items-center">
+    <img src="{{ static('img/' ~ icon) }}" alt="" width="50" height="50" />
+    <span class="flex-fill text-end">
+      <span class="h5 d-block m-0">{{ count }}</span>
+      <span>{{ label }}</span>
+    </span>
+  </span>
+</{{ "a" if href else "div" }}>
+{% endmacro %}
+<div class="split container-fluid py-3">
+  <section class="card">
+    <div class="card-body bg-body-tertiary d-flex justify-content-between align-items-center gap-2 flex-grow-0">
+      <h1 class="card-title h4 m-0">Profile</h1>
       {% if editable %}
-      <form method="get" action="{{ url_for('profile_edit') }}">
-        <button class="btn btn-primary" type="submit">Edit Profile</button>
-      </form>
+      <a class="btn btn-primary" href="{{ url_for('profile_edit') }}">Edit Profile</a>
       {% else %}
       <form method="post" action="{{ url_for('profile_other', id=user.id) }}">
-        {% if following %}
-        <button class="btn btn-danger" type="submit">Unfollow</button>
-        {% else %}
-        <button class="btn btn-primary" type="submit">Follow</button>
-        {% endif %}
+        <button class="btn {{ 'btn-secondary' if following else 'btn-primary' }}" type="submit">
+          {{ "Unfollow" if following else "Follow" }}
+        </button>
       </form>
       {% endif %}
     </div>
-    <div class="list-group list-group-flush">
+    <dl class="list-group list-group-flush m-0">
+      {% set details = [("Name", user.name), ("Bio", user.bio)] %} {% if editable %} {% set details = [("Name",
+      user.name), ("Email", user.email), ("Bio", user.bio), ("Birthday", user.birthday)] %} {% endif %} {% for label,
+      value in details %}
       <div class="list-group-item py-3">
-        <h6>Name</h6>
-        <p class="m-0">{{ user.name }}</p>
+        <dt>{{ label }}</dt>
+        <dd class="m-0 text-break">{{ value or "Not set" }}</dd>
       </div>
-      <div class="list-group-item py-3">
-        <h6>Email</h6>
-        <p class="m-0">{{ user.email }}</p>
-      </div>
-      <div class="list-group-item py-3">
-        <h6>Bio</h6>
-        <p class="m-0">{{ user.bio }}</p>
-      </div>
-      <div class="list-group-item py-3">
-        <h6>Birthday</h6>
-        <p class="m-0">{{ user.birthday }}</p>
-      </div>
-      <div class="list-group-item py-3">
-        <h6>Security Code</h6>
-        <p class="m-0">{{ user.security }}</p>
-      </div>
+      {% endfor %}
+    </dl>
+  </section>
+  <div class="vstack gap-2">
+    <div class="d-flex flex-wrap gap-2">
+      {{ stat("users.png", followers, "Followers", url_for("profile_followers", id=user.id)) }} {{ stat("users.png",
+      followings, "Following", url_for("profile_followings", id=user.id)) }} {{ stat("transaction.png", transactions,
+      "Transactions", url_for("transactions") if editable else none) }}
     </div>
-  </div>
-  <div class="flex-fill d-flex flex-column gap-2">
-    <div class="d-flex gap-2">
-      <a class="card flex-fill" style="text-decoration: none" href="{{ url_for('profile_followers', id=user.id) }}">
-        <div class="card-body d-flex justify-content-between align-items-center">
-          <div style="width: 50px; height: 50px">
-            <img class="img-fluid" src="{{ static('img/users.png') }}" />
-          </div>
-          <div class="flex-fill text-end">
-            <h5 class="m-0">{{ followers }}</h5>
-            <p class="m-0">Followers</p>
-          </div>
-        </div>
-      </a>
-      <a class="card flex-fill" style="text-decoration: none" href="{{ url_for('profile_followings', id=user.id) }}">
-        <div class="card-body d-flex justify-content-between align-items-center">
-          <div style="width: 50px; height: 50px">
-            <img class="img-fluid" src="{{ static('img/users.png') }}" />
-          </div>
-          <div class="flex-fill text-end">
-            <h5 class="m-0">{{ followings }}</h5>
-            <p class="m-0">Followings</p>
-          </div>
-        </div>
-      </a>
-      <a class="card flex-fill" style="text-decoration: none" href="{{ url_for('transactions') if editable else '#' }}">
-        <div class="card-body d-flex justify-content-between align-items-center">
-          <div style="width: 50px; height: 50px">
-            <img class="img-fluid" src="{{ static('img/transaction.png') }}" />
-          </div>
-          <div class="flex-fill text-end">
-            <h5 class="m-0">{{ transactions }}</h5>
-            <p class="m-0">Transactions</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    <div class="card">
+    <section class="card">
       <div class="card-body bg-body-tertiary d-flex justify-content-between align-items-center">
-        <h4 class="card-title m-0">Attendings</h4>
-        <p class="card-text">{{ len(attendings) }}</p>
+        <h2 class="card-title h4 m-0">Events</h2>
+        <span>{{ len(attendings) }}</span>
       </div>
       <div class="list-group list-group-flush">
-        {% if attendings %} {% for attending in attendings %}
-        <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+        {% for attending in attendings %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2 py-3">
           <div>
-            <h5 class="m-0">{{ attending.event.title }}</h5>
-            <p class="text-body-secondary m-0">Signed up on {{ attending.created_at.strftime('%B %d, %Y') }}</p>
+            <h3 class="h5 m-0">{{ attending.event.title }}</h3>
+            <p class="text-body-secondary m-0">Signed up on {{ attending.created_at.strftime("%B %d, %Y") }}</p>
           </div>
-          <div class="btn-group">
-            <a class="btn btn-primary" href="{{ url_for('event_info', id=attending.event.id) }}">View</a>
-          </div>
+          <a class="btn btn-secondary" href="{{ url_for('event_info', id=attending.event.id) }}">View</a>
         </div>
-        {% endfor %} {% else %}
-        <div class="list-group-item">
-          <div class="d-flex justify-content-center align-items-center py-2">
-            <p class="text-body-secondary m-0">No attendings found</p>
-          </div>
-        </div>
-        {% endif %}
+        {% else %}
+        <p class="list-group-item text-body-secondary m-0 py-3 text-center">No events yet.</p>
+        {% endfor %}
       </div>
-    </div>
-    <div class="card">
+    </section>
+    <section class="card">
       <div class="card-body bg-body-tertiary d-flex justify-content-between align-items-center">
-        <h4 class="card-title m-0">Posts</h4>
-        <p class="card-text">{{ len(posts) }}</p>
+        <h2 class="card-title h4 m-0">Posts</h2>
+        <span>{{ len(posts) }}</span>
       </div>
       <div class="list-group list-group-flush">
-        {% if posts %} {% for post in posts %}
-        <div class="list-group-item d-flex gap-3 p-0">
+        {% for post in posts %}
+        <a
+          class="list-group-item list-group-item-action d-flex align-items-center gap-3"
+          href="{{ url_for('community_posted', post_id=post.id) }}"
+        >
+          {% if post.image_url %}
           <img
-            class="img-fluid"
+            class="rounded object-fit-cover flex-shrink-0"
             src="{{ post.image_url }}"
-            style="height: 100px; aspect-ratio: 16 / 9; object-fit: cover"
+            alt=""
+            loading="lazy"
+            width="96"
+            height="64"
           />
-          <div class="flex-fill d-flex flex-column justify-content-center py-2">
-            <h5 class="m-0">{{ post.content }}</h5>
-            <p class="text-body-secondary m-0">Posted on {{ post.created_at.strftime('%B %d, %Y') }}</p>
-          </div>
-        </div>
-        {% endfor %} {% else %}
-        <div class="list-group-item">
-          <div class="d-flex justify-content-center align-items-center py-2">
-            <p class="text-body-secondary m-0">No posts found</p>
-          </div>
-        </div>
-        {% endif %}
+          {% endif %}
+          <span class="py-2">
+            <span class="d-block text-break">{{ post.content | truncate(200) }}</span>
+            <span class="text-body-secondary">Posted on {{ post.created_at.strftime("%B %d, %Y") }}</span>
+          </span>
+        </a>
+        {% else %}
+        <p class="list-group-item text-body-secondary m-0 py-3 text-center">No posts yet.</p>
+        {% endfor %}
       </div>
-    </div>
+    </section>
   </div>
 </div>
 {% endblock %}

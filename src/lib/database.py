@@ -5,7 +5,10 @@ from typing import Any
 from flask import Flask, g, request
 from sqlalchemy import ColumnElement, Engine, case, create_engine, event, func, select
 from sqlalchemy.dialects import registry
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+
+from lib.log import log_error
 
 registry.register("sqlite.d1", "lib.d1", "D1Dialect")
 
@@ -41,6 +44,17 @@ def sqlite_engine(url: str = "sqlite://") -> Engine:
         connection.execute("PRAGMA foreign_keys = ON")
 
     return engine
+
+
+def commit(event: str, **ids: object) -> bool:
+    """Commits the request's writes. On failure, logs `event`, discards the writes, and returns `False`."""
+    try:
+        sql.session.commit()
+    except SQLAlchemyError as error:
+        sql.session.rollback()
+        log_error(event, error, **ids)
+        return False
+    return True
 
 
 def guard(session: Session, condition: ColumnElement[bool]) -> None:

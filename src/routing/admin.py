@@ -1,12 +1,94 @@
 from flask import flash, redirect, render_template, request, url_for
-from sqlalchemy.exc import SQLAlchemyError
-from werkzeug.security import generate_password_hash
+from sqlalchemy.orm import joinedload
 
-from lib import storage
-from lib.database import sql
-from lib.models import Event, EventAttendee, Product, Task, Transaction, User, UserRole
+from lib import accounts, storage
+from lib.database import commit, sql
+from lib.models import (
+    Base,
+    Event,
+    EventAttendee,
+    Product,
+    Task,
+    Transaction,
+    User,
+    UserRole,
+)
 from main import app
-from utils import redirect_back, require_admin
+from routing.auth import EMAIL_TAKEN
+from utils import require_admin, text_field
+
+NAME_LIMIT = 200
+TEXT_LIMIT = 5000
+RETRY = "Please try again."
+
+
+class InvalidForm(ValueError):
+    """A form problem, with a message for the administrator."""
+
+
+def required(name: str, label: str, limit: int = NAME_LIMIT) -> str:
+    value = text_field(name, limit)
+    if not value:
+        raise InvalidForm(f"Enter the {label}.")
+    return value
+
+
+def whole_number(name: str, label: str) -> int:
+    try:
+        value = int(request.form.get(name, ""))
+    except ValueError:
+        value = -1
+    if not 0 <= value <= 1_000_000_000:
+        raise InvalidForm(f"Enter the {label} as a whole number of 0 or more.")
+    return value
+
+
+def uploaded_image(current: str | None = None) -> str | None:
+    """Stores the form's image, or keeps the current one when none was chosen."""
+    image = request.files.get("image")
+    if not image:
+        return current
+    try:
+        return storage.upload_image(image)
+    except storage.InvalidImage as error:
+        raise InvalidForm(storage.INVALID_IMAGE) from error
+
+
+def save(noun: str, changed: str) -> bool:
+    if commit(f"{noun}_save_failed"):
+        flash(f"The {noun} was {changed}.", "success")
+        return True
+    flash(f"We could not save the {noun}. {RETRY}", "danger")
+    return False
+
+
+def remove(row: Base, noun: str) -> None:
+    sql.session.delete(row)
+    if commit(f"{noun}_deletion_failed"):
+        flash(f"The {noun} was deleted.", "success")
+    elif noun == "user":
+        flash(
+            "This user could not be deleted. Accounts with posts, messages, transactions, or other activity must be kept.",
+            "danger",
+        )
+    else:
+        flash(f"We could not delete the {noun}. {RETRY}", "danger")
+
+
+def confirm_deletion(noun: str, field: str, label: str, value: str) -> str:
+    return render_template(
+        "admin/delete.html",
+        noun=noun,
+        field=field,
+        label=label,
+        value=value,
+        cancel=url_for(f"admin_{noun}s"),
+    )
+
+
+def missing(noun: str, route: str):
+    flash(f"The {noun} does not exist or was removed.", "danger")
+    return redirect(url_for(route))
 
 
 @app.route("/admin")
@@ -16,598 +98,367 @@ def admin():
     return render_template("admin/dashboard.html")
 
 
+def read_event(event: Event) -> None:
+    event.title = required("title", "title")
+    event.description = required("description", "description", TEXT_LIMIT)
+    event.location = required("location", "location")
+    event.date = required("date", "date", 10)
+    event.image_url = uploaded_image(event.image_url)
+
+
 @app.route("/admin/events")
 @require_admin
 def admin_events():
     search = request.args.get("search", "")
-
-    events = (
-        sql.session.query(Event).filter(Event.title.ilike(f"%{search}%")).all()
-        if search
-        else sql.session.query(Event).all()
-    )
-
-    return render_template("admin/events.html", events=events, search=search)
+    query = sql.session.query(Event).order_by(Event.date.desc())
+    if search:
+        query = query.filter(Event.title.ilike(f"%{search}%"))
+    return render_template("admin/events.html", events=query.all(), search=search)
 
 
 @app.route("/admin/events/new", methods=["GET", "POST"])
 @require_admin
 def admin_events_new():
     if request.method == "POST":
-        # Collect data from the form
-        event_title = request.form["title"]
-        event_description = request.form["description"]
-        event_location = request.form["location"]
-        event_date = request.form["date"]
-        event_image = request.files["image"]
-
-        if event_image and not storage.check_format(
-            event_image, storage.image_extensions
-        ):
-            flash(
-                "Invalid file type! Only images with extensions .png, .jpg, .jpeg, and .gif are allowed.",
-                "danger",
-            )
-            return redirect(request.path)
-
-        image_url = storage.upload_asset(event_image)
-
-        new_event = Event(
-            title=event_title,
-            description=event_description,
-            location=event_location,
-            date=event_date,
-            image_url=image_url,
-        )
-
+        event = Event()
         try:
-            sql.session.add(new_event)
-            sql.session.commit()
-            flash("Event added successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()  # Rollback if there's an error
-            flash(f"An error occurred while adding the event: {e!s}", "danger")
+            read_event(event)
+        except InvalidForm as error:
+            flash(str(error), "danger")
+            return render_template("admin/event.html", form=request.form), 400
+        sql.session.add(event)
+        if save("event", "created"):
+            return redirect(url_for("admin_events"))
 
-        return redirect(url_for("admin_events"))
-
-    return render_template("admin/events-new.html")
+    return render_template("admin/event.html", form=request.form)
 
 
 @app.route("/admin/events/<id>", methods=["GET", "POST"])
 @require_admin
 def admin_events_manage(id):
-    # Query the event from the database
-    event = sql.session.query(Event).filter_by(id=id).first()
+    event = (
+        sql.session.query(Event)
+        .options(joinedload(Event.attendees).joinedload(EventAttendee.user))
+        .filter_by(id=id)
+        .first()
+    )
     if event is None:
-        flash("Event not found.", "danger")
-        return redirect(url_for("admin_events"))
+        return missing("event", "admin_events")
 
     if request.method == "POST":
-        # Collect data from the form
-        event_title = request.form["title"]
-        event_description = request.form["description"]
-        event_location = request.form["location"]
-        event_date = request.form["date"]
-        event_image = request.files["image"]
-
-        image_url = event.image_url
-
-        if event_image and not storage.check_format(
-            event_image, storage.image_extensions
-        ):
-            flash(
-                "Invalid file type! Only images with extensions .png, .jpg, .jpeg, and .gif are allowed.",
-                "danger",
-            )
-            return redirect(request.path)
-        elif event_image:
-            image_url = storage.upload_asset(event_image)
-
-        event.title = event_title
-        event.description = event_description
-        event.location = event_location
-        event.date = event_date
-        event.image_url = image_url
-
         try:
-            sql.session.commit()
-            flash("Event updated successfully!", "success")
-        except SQLAlchemyError as e:
+            read_event(event)
+        except InvalidForm as error:
             sql.session.rollback()
-            flash(f"An error occurred while updating the event: {e!s}", "danger")
-
+            flash(str(error), "danger")
+            page = render_template("admin/event.html", event=event, form=request.form)
+            return page, 400
+        save("event", "updated")
         return redirect(url_for("admin_events"))
 
-    return render_template("admin/events-manage.html", event=event)
+    return render_template("admin/event.html", event=event, form=event)
 
 
 @app.route("/admin/events/<id>/delete", methods=["GET", "POST"])
 @require_admin
 def admin_events_delete(id):
-    # Query the event from the database
-    event = sql.session.query(Event).filter_by(id=id).first()
+    event = sql.session.get(Event, id)
     if event is None:
-        flash("Event not found.", "danger")
-        return redirect(url_for("admin_events"))
+        return missing("event", "admin_events")
 
     if request.method == "POST":
-        event_title = request.form["title"]
-
-        if event.title != event_title:
-            flash("The event title does not match. Please try again.", "danger")
-            return redirect(url_for("admin_events_delete", id=id))
-
-        try:
-            sql.session.delete(event)
-            sql.session.commit()
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while deleting the event: {e!s}", "danger")
-
+        if event.title.strip() != text_field("title", NAME_LIMIT):
+            flash("The title does not match. Please try again.", "danger")
+            return redirect(request.path)
+        remove(event, "event")
         return redirect(url_for("admin_events"))
 
-    return render_template("admin/events-delete.html", event=event)
+    return confirm_deletion("event", "title", "Title", event.title)
+
+
+def read_user(user: User) -> None:
+    name = required("name", "name")
+    address = text_field("email", 254)
+    if not accounts.is_email(address):
+        raise InvalidForm("Enter a valid email address.")
+    owner = accounts.find_user(address)
+    if owner is not None and owner.id != user.id:
+        raise InvalidForm(EMAIL_TAKEN)
+    if address != user.email:
+        user.email = address
+        user.email_verified_at = None
+    user.name = name
+    user.bio = text_field("bio", 1000)
+    user.birthday = text_field("birthday", 10)
+    user.role = UserRole.ADMIN if request.form.get("role") == "admin" else UserRole.USER
 
 
 @app.route("/admin/users")
 @require_admin
 def admin_users():
     search = request.args.get("search", "")
-
-    users = (
-        sql.session.query(User).filter(User.name.ilike(f"%{search}%")).all()
-        if search
-        else sql.session.query(User).all()
-    )
-
-    return render_template("admin/users.html", users=users, search=search)
+    query = sql.session.query(User).order_by(User.name)
+    if search:
+        query = query.filter(User.name.ilike(f"%{search}%"))
+    return render_template("admin/users.html", users=query.all(), search=search)
 
 
 @app.route("/admin/users/new", methods=["GET", "POST"])
 @require_admin
 def admin_users_new():
     if request.method == "POST":
-        # Collect data from the form
-        user_name = request.form["name"]
-        user_email = request.form["email"]
-        user_password = request.form["password"]
-        user_bio = request.form["bio"]
-        user_birthday = request.form["birthday"]
-
-        user_hashed_password = generate_password_hash(
-            user_password, method="pbkdf2:sha1"
-        )
-
-        # Parse the role from the form
-        user_role = (
-            UserRole.ADMIN if request.form.get("role") == "admin" else UserRole.USER
-        )
-
-        # Update the user object with the new data
-        new_user = User(
-            name=user_name,
-            email=user_email,
-            password=user_hashed_password,
-            bio=user_bio,
-            birthday=user_birthday,
-            role=user_role,
-        )
-
+        user = User()
+        password = request.form.get("password", "")
         try:
-            # Commit the changes to the database
-            sql.session.add(new_user)
-            sql.session.commit()
-            flash("User created successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while creating the user: {e!s}", "danger")
+            read_user(user)
+            if not accounts.is_strong_password(password):
+                raise InvalidForm(accounts.PASSWORD_RULE)
+        except InvalidForm as error:
+            flash(str(error), "danger")
+            return render_template("admin/user.html", form=request.form), 400
+        user.password = accounts.hash_password(password)
+        sql.session.add(user)
+        if save("user", "created"):
+            return redirect(url_for("admin_users"))
 
-        return redirect(url_for("admin_users"))
-
-    return render_template("admin/users-new.html")
+    return render_template("admin/user.html", form=request.form)
 
 
 @app.route("/admin/users/<id>", methods=["GET", "POST"])
 @require_admin
 def admin_users_manage(id):
-    # Query the user from the database
-    user = sql.session.query(User).filter_by(id=id).first()
+    user = sql.session.get(User, id)
     if user is None:
-        flash("User not found.", "danger")
-        return redirect(url_for("admin_users"))
+        return missing("user", "admin_users")
 
     if request.method == "POST":
-        # Collect data from the form
-        user_name = request.form["name"]
-        user_email = request.form["email"]
-        user_bio = request.form["bio"]
-        user_birthday = request.form["birthday"]
-
-        # Parse the role from the form
-        user_role = (
-            UserRole.ADMIN if request.form.get("role") == "admin" else UserRole.USER
-        )
-
-        # Update the user object with the new data
-        user.email = user_email
-        user.name = user_name
-        user.bio = user_bio
-        user.birthday = user_birthday
-        user.role = user_role
-
+        own = user.id == accounts.require_user().id
         try:
-            # Commit the changes to the database
-            sql.session.commit()
-            flash("User updated successfully!", "success")
-        except SQLAlchemyError as e:
+            read_user(user)
+        except InvalidForm as error:
             sql.session.rollback()
-            flash(f"An error occurred while updating the user: {e!s}", "danger")
-
+            flash(str(error), "danger")
+            return redirect(request.path)
+        if save("user", "updated") and own:
+            # A new address ends the account's other sessions, but not this one.
+            accounts.sign_in(user)
         return redirect(url_for("admin_users"))
 
-    # Query other related data from the database
-    attendings = sql.session.query(EventAttendee).filter_by(user_id=id).all()
-    transactions = sql.session.query(Transaction).filter_by(user_id=id).all()
-
     return render_template(
-        "admin/users-manage.html",
+        "admin/user.html",
         user=user,
-        attendings=attendings,
-        transactions=transactions,
+        form=user,
+        attendings=sql.session.query(EventAttendee)
+        .options(joinedload(EventAttendee.event))
+        .filter_by(user_id=id)
+        .all(),
+        transactions=sql.session.query(Transaction)
+        .filter_by(user_id=id)
+        .order_by(Transaction.created_at.desc())
+        .all(),
     )
 
 
 @app.route("/admin/users/<id>/delete", methods=["GET", "POST"])
 @require_admin
 def admin_users_delete(id):
-    # Query the user from the database
-    user = sql.session.query(User).filter_by(id=id).first()
+    user = sql.session.get(User, id)
     if user is None:
-        flash("User not found.", "danger")
-        return redirect(url_for("admin_users"))
+        return missing("user", "admin_users")
 
     if request.method == "POST":
-        # Collect data from the form
-        user_name = request.form["name"]
-
-        if user.name != user_name:
+        if user.name.strip() != text_field("name", NAME_LIMIT):
             flash("The name does not match. Please try again.", "danger")
-            return redirect(url_for("admin_users_delete", id=id))
-
-        try:
-            sql.session.delete(user)
-            sql.session.commit()
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while deleting the user: {e!s}", "danger")
-
+            return redirect(request.path)
+        remove(user, "user")
         return redirect(url_for("admin_users"))
 
-    return render_template("admin/users-delete.html", user=user)
+    return confirm_deletion("user", "name", "Name", user.name)
+
+
+def read_task(task: Task) -> None:
+    task.name = required("name", "name")
+    task.description = required("description", "description", TEXT_LIMIT)
+    task.criteria = required("criteria", "criteria", TEXT_LIMIT)
+    task.points = whole_number("points", "points")
+    task.image_url = uploaded_image(task.image_url)
 
 
 @app.route("/admin/tasks")
 @require_admin
 def admin_tasks():
     search = request.args.get("search", "")
-
-    tasks = (
-        sql.session.query(Task).filter(Task.name.ilike(f"%{search}%")).all()
-        if search
-        else sql.session.query(Task).all()
+    query = (
+        sql.session.query(Task).options(joinedload(Task.players)).order_by(Task.name)
     )
-
-    return render_template("admin/tasks.html", tasks=tasks, search=search)
+    if search:
+        query = query.filter(Task.name.ilike(f"%{search}%"))
+    return render_template("admin/tasks.html", tasks=query.all(), search=search)
 
 
 @app.route("/admin/tasks/new", methods=["GET", "POST"])
 @require_admin
 def admin_tasks_new():
     if request.method == "POST":
-        # Collect data from the form
-        name = request.form["name"]
-        description = request.form["description"]
-        criteria = request.form["criteria"]
-        points = int(request.form["points"])
-        image = request.files.get("image")
-
-        image_url = None
-
-        # Validate form data
-        if image:
-            if storage.check_format(image, storage.image_extensions):
-                image_url = storage.upload_asset(image)
-            else:
-                flash("The file format is not allowed.", "danger")
-                return redirect_back(url_for("admin_tasks_new"))
-
-        # Create new object
-        task = Task(
-            name=name,
-            description=description,
-            criteria=criteria,
-            points=points,
-            image_url=image_url,
-        )
-
+        task = Task()
         try:
-            # Commit changes to the database
-            sql.session.add(task)
-            sql.session.commit()
-            flash("Task added successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while adding the task! {e!s}", "danger")
+            read_task(task)
+        except InvalidForm as error:
+            flash(str(error), "danger")
+            return render_template("admin/task.html", form=request.form), 400
+        sql.session.add(task)
+        if save("task", "created"):
+            return redirect(url_for("admin_tasks"))
 
-        return redirect(url_for("admin_tasks"))
-
-    return render_template("admin/tasks-new.html")
+    return render_template("admin/task.html", form=request.form)
 
 
 @app.route("/admin/tasks/<id>", methods=["GET", "POST"])
 @require_admin
 def admin_tasks_manage(id):
-    # Query the task from the database
-    task = sql.session.query(Task).filter_by(id=id).first()
+    task = sql.session.get(Task, id)
     if task is None:
-        flash("Task not found.", "danger")
-        return redirect(url_for("admin_tasks"))
+        return missing("task", "admin_tasks")
 
     if request.method == "POST":
-        # Collect data from the form
-        name = request.form["name"]
-        description = request.form["description"]
-        criteria = request.form["criteria"]
-        points = int(request.form["points"])
-        image = request.files.get("image")
-
-        image_url = task.image_url
-
-        # Validate form data
-        if image:
-            if storage.check_format(image, storage.image_extensions):
-                image_url = storage.upload_asset(image)
-            else:
-                flash("The file format is not allowed.", "danger")
-                return redirect_back(url_for("admin_tasks_manage", id=id))
-
-        # Update the object with the new data
-        task.name = name
-        task.description = description
-        task.criteria = criteria
-        task.points = points
-        task.image_url = image_url
-
         try:
-            # Commit changes to the database
-            sql.session.commit()
-            flash("Task updated successfully!", "success")
-        except SQLAlchemyError as e:
+            read_task(task)
+        except InvalidForm as error:
             sql.session.rollback()
-            flash(f"An error occurred while updating the task! {e!s}", "danger")
-
+            flash(str(error), "danger")
+            page = render_template("admin/task.html", task=task, form=request.form)
+            return page, 400
+        save("task", "updated")
         return redirect(url_for("admin_tasks"))
 
-    return render_template("admin/tasks-manage.html", task=task)
+    return render_template("admin/task.html", task=task, form=task)
 
 
 @app.route("/admin/tasks/<id>/delete", methods=["GET", "POST"])
 @require_admin
 def admin_tasks_delete(id):
-    # Query the task from the database
-    task = sql.session.query(Task).filter_by(id=id).first()
+    task = sql.session.get(Task, id)
     if task is None:
-        flash("Task not found.", "danger")
-        return redirect(url_for("admin_tasks"))
+        return missing("task", "admin_tasks")
 
     if request.method == "POST":
-        # Collect data from the form
-        task_name = request.form["name"]
-
-        # Validate form data
-        if task.name != task_name:
-            flash("The task name does not match. Please try again.", "danger")
-            return redirect(url_for("admin_tasks_delete", id=id))
-
-        try:
-            # Commit changes to the database
-            sql.session.delete(task)
-            sql.session.commit()
-            flash("Task deleted successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while deleting the task! {e!s}", "danger")
-
+        if task.name.strip() != text_field("name", NAME_LIMIT):
+            flash("The name does not match. Please try again.", "danger")
+            return redirect(request.path)
+        remove(task, "task")
         return redirect(url_for("admin_tasks"))
 
-    return render_template("admin/tasks-delete.html", task=task)
+    return confirm_deletion("task", "name", "Name", task.name)
+
+
+def read_product(product: Product) -> None:
+    product.name = required("name", "name")
+    product.description = required("description", "description", TEXT_LIMIT)
+    product.points = whole_number("points", "points")
+    product.stock = whole_number("stock", "stock")
+    product.image_url = uploaded_image(product.image_url)
 
 
 @app.route("/admin/products")
 @require_admin
 def admin_products():
     search = request.args.get("search", "")
-
-    products = (
-        sql.session.query(Product).filter(Product.name.ilike(f"%{search}%")).all()
-        if search
-        else sql.session.query(Product).all()
-    )
-
-    return render_template("admin/products.html", products=products, search=search)
+    query = sql.session.query(Product).order_by(Product.name)
+    if search:
+        query = query.filter(Product.name.ilike(f"%{search}%"))
+    return render_template("admin/products.html", products=query.all(), search=search)
 
 
 @app.route("/admin/products/new", methods=["GET", "POST"])
 @require_admin
 def admin_products_new():
     if request.method == "POST":
-        # Collect data from the form
-        product_name = request.form["name"]
-        product_description = request.form["description"]
-        product_points = int(request.form["points"])
-        product_stock = int(request.form["stock"])
-        product_image = request.files["image"]
-
-        image_url = None
-
-        if product_image:
-            if storage.check_format(product_image, storage.image_extensions):
-                image_url = storage.upload_asset(product_image)
-            else:
-                flash("The file format is not allowed.", "danger")
-                return redirect_back(url_for("admin_products_new"))
-
-        # Create a Product object and save it to the database
-        new_product = Product(
-            name=product_name,
-            description=product_description,
-            points=product_points,
-            stock=product_stock,
-            image_url=image_url,
-        )
-
+        product = Product()
         try:
-            # Add the product to the session and commit it to the database
-            sql.session.add(new_product)
-            sql.session.commit()
-            flash("Product added successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while adding the product: {e!s}", "danger")
+            read_product(product)
+        except InvalidForm as error:
+            flash(str(error), "danger")
+            return render_template("admin/product.html", form=request.form), 400
+        sql.session.add(product)
+        if save("product", "created"):
+            return redirect(url_for("admin_products"))
 
-        return redirect(url_for("admin_products"))
-
-    return render_template("admin/products-new.html")
+    return render_template("admin/product.html", form=request.form)
 
 
 @app.route("/admin/products/<id>", methods=["GET", "POST"])
 @require_admin
 def admin_products_manage(id):
-    # Query the product from the database
-    product = sql.session.query(Product).filter_by(id=id).first()
+    product = sql.session.get(Product, id)
     if product is None:
-        flash("Product not found.", "danger")
-        return redirect(url_for("admin_products"))
+        return missing("product", "admin_products")
 
     if request.method == "POST":
-        # Collect data from the form
-        product_name = request.form["name"]
-        product_description = request.form["description"]
-        product_points = int(request.form["points"])
-        product_stock = int(request.form["stock"])
-        product_image = request.files["image"]
-
-        image_url = product.image_url
-
-        if product_image:
-            if storage.check_format(product_image, storage.image_extensions):
-                image_url = storage.upload_asset(product_image)
-            else:
-                flash("The file format is not allowed.", "danger")
-                return redirect(url_for("admin_products_manage", id=id))
-
-        # Update the product object with the new data
-        product.name = product_name
-        product.description = product_description
-        product.points = product_points
-        product.stock = product_stock
-        product.image_url = image_url
-
         try:
-            # Commit the changes to the database
-            sql.session.commit()
-            flash("Product updated successfully!", "success")
-        except SQLAlchemyError as e:
+            read_product(product)
+        except InvalidForm as error:
             sql.session.rollback()
-            flash(f"An error occurred while updating the product: {e!s}", "danger")
-
+            flash(str(error), "danger")
+            page = render_template(
+                "admin/product.html", product=product, form=request.form
+            )
+            return page, 400
+        save("product", "updated")
         return redirect(url_for("admin_products"))
 
-    return render_template("admin/products-manage.html", product=product)
+    return render_template("admin/product.html", product=product, form=product)
 
 
 @app.route("/admin/products/<id>/delete", methods=["GET", "POST"])
 @require_admin
 def admin_products_delete(id):
-    # Query the product from the database
-    product = sql.session.query(Product).filter_by(id=id).first()
+    product = sql.session.get(Product, id)
     if product is None:
-        flash("Product not found.", "danger")
-        return redirect(url_for("admin_products"))
+        return missing("product", "admin_products")
 
     if request.method == "POST":
-        # Collect data from the form
-        product_name = request.form["name"]
-
-        if product.name != product_name:
-            flash("The product name does not match. Please try again.", "danger")
-            return redirect(url_for("admin_products_delete", id=id))
-
-        try:
-            sql.session.delete(product)
-            sql.session.commit()
-            flash("Product deleted successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while deleting the product: {e!s}", "danger")
-
+        if product.name.strip() != text_field("name", NAME_LIMIT):
+            flash("The name does not match. Please try again.", "danger")
+            return redirect(request.path)
+        remove(product, "product")
         return redirect(url_for("admin_products"))
 
-    return render_template("admin/products-delete.html", product=product)
+    return confirm_deletion("product", "name", "Name", product.name)
 
 
 @app.route("/admin/transactions")
 @require_admin
 def admin_transactions():
-    # Query all transactions from the database
     transactions = (
-        sql.session.query(Transaction).order_by(Transaction.created_at.desc()).all()
+        sql.session.query(Transaction)
+        .options(joinedload(Transaction.user))
+        .order_by(Transaction.created_at.desc())
+        .all()
     )
-
     return render_template("admin/transactions.html", transactions=transactions)
 
 
 @app.route("/admin/transactions/<id>")
 @require_admin
 def admin_transactions_view(id):
-    # Query the transaction and user from the database
-    transaction = sql.session.query(Transaction).filter_by(id=id).first()
+    transaction = sql.session.get(Transaction, id)
     if transaction is None:
-        flash("Transaction not found.", "danger")
-        return redirect(url_for("admin_transactions"))
-
-    user = sql.session.query(User).filter_by(id=transaction.user_id).first()
-
-    return render_template(
-        "admin/transactions-view.html", transaction=transaction, user=user
-    )
+        return missing("transaction", "admin_transactions")
+    return render_template("admin/transaction.html", transaction=transaction)
 
 
 @app.route("/admin/transactions/<id>/delete", methods=["GET", "POST"])
 @require_admin
 def admin_transactions_delete(id):
-    # Query the transaction from the database
-    transaction = sql.session.query(Transaction).filter_by(id=id).first()
+    transaction = sql.session.get(Transaction, id)
     if transaction is None:
-        flash("Transaction not found.", "danger")
-        return redirect(url_for("admin_transactions"))
+        return missing("transaction", "admin_transactions")
 
     if request.method == "POST":
-        # Collect data from the form
-        transaction_id = request.form["id"]
-
-        if transaction.id != transaction_id:
-            flash("The transaction ID does not match. Please try again.", "danger")
-            return redirect(url_for("admin_transactions_delete", id=id))
-
-        try:
-            sql.session.delete(transaction)
-            sql.session.commit()
-            flash("Transaction deleted successfully!", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while deleting the transaction: {e!s}", "danger")
-
+        if transaction.id != text_field("id", 100):
+            flash("The ID does not match. Please try again.", "danger")
+            return redirect(request.path)
+        remove(transaction, "transaction")
         return redirect(url_for("admin_transactions"))
 
-    return render_template("admin/transactions-delete.html", transaction=transaction)
+    return confirm_deletion("transaction", "id", "ID", transaction.id)

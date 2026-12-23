@@ -1,48 +1,55 @@
-{% extends "base.html" %} {% block title %} {{ event.title }} {% endblock %} {% block body %}
-<div class="container mt-5">
-  <div class="row">
+{% extends "base.html" %} {% block title %}{{ event.title }}{% endblock %} {% block body %}
+<div class="container my-5">
+  <div class="row g-4">
     <div class="col-md-6">
       <h1 class="display-5">{{ event.title }}</h1>
 
-      <p><strong>Number of Attendees:</strong> {{ attendee_num }}</p>
+      <p><strong>Attendees:</strong> {{ len(event.attendees) }}</p>
       <p><strong>Location:</strong> {{ event.location }}</p>
       <p><strong>Date:</strong> {{ event.date }}</p>
 
       <hr />
 
-      <p class="lead">{{ event.description }}</p>
+      <p class="lead">{{ event.description or "" }}</p>
 
       <!-- Weather Info Section -->
       <hr />
-      <h4 class="my-4">Weather Information</h4>
-      {% if temperature is not none %}
-      <p><strong>Temperature: </strong>{{ temperature }}°C</p>
-      <p><strong>Condition: </strong>{{ weather_description | capitalize }}</p>
+      <h2 class="h4 my-4">Current Weather</h2>
+      {% if weather %}
+      <p><strong>Temperature:</strong> {{ weather.temperature }}°C</p>
+      <p><strong>Condition:</strong> {{ weather.description | capitalize }}</p>
       {% else %}
-      <p>{{ weather_description }}</p>
+      <p class="text-body-secondary">Weather is not available for this location right now.</p>
       {% endif %}
     </div>
 
     <div class="col-md-6">
       <img
-        src="{{ event.image_url if event.image_url else 'https://via.placeholder.com/300x200' }}"
-        class="img-fluid mb-3"
-        alt="Event Image"
-        style="height: 400px; width: 100%; object-fit: cover"
+        class="img-fluid object-fit-cover mb-3 w-100"
+        src="{{ event.image_url or static('img/placeholder.png') }}"
+        alt=""
+        style="height: 400px"
       />
 
       <hr />
-      {% if is_logged_in %}
-      <div class="d-flex float-end gap-2">
-        <form action="{{ url_for('event_withdraw') }}" method="POST">
+      <div class="d-flex justify-content-end">
+        {% if not is_logged_in %}
+        <a class="btn btn-success" href="{{ url_for('login') }}">Sign In to Join</a>
+        {% elif attending %}
+        <form
+          method="post"
+          action="{{ url_for('event_withdraw') }}"
+          data-confirm="You can sign up again later."
+          data-confirm-title="Withdraw from {{ event.title }}?"
+          data-confirm-action="Withdraw"
+        >
           <input type="hidden" name="event_id" value="{{ event.id }}" />
-          <button type="submit" class="btn btn-danger">Withdraw from Event</button>
+          <button class="btn btn-danger" type="submit">Withdraw from Event</button>
         </form>
-        <a href="{{ url_for('event_signup', id=event.id) }}" class="btn btn-success">Sign Up for Event</a>
+        {% else %}
+        <a class="btn btn-success" href="{{ url_for('event_signup', id=event.id) }}">Sign Up for Event</a>
+        {% endif %}
       </div>
-      {% else %}
-      <p class="text-body-secondary">Please log in to sign up or withdraw from events.</p>
-      {% endif %}
     </div>
   </div>
 </div>

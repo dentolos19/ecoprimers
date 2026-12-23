@@ -1,8 +1,16 @@
 import json
+from contextlib import suppress
 
-from js import Object, WebSocketPair  # ty: ignore[import-not-found] - Provided by the Workers runtime.
+from js import WebSocketPair  # ty: ignore[import-not-found] - Provided by the Workers runtime.
 from pyodide.ffi import to_js
 from workers import DurableObject, Response
+
+from lib.log import log_error
+
+# Open tabs one member can have in a conversation. More fall back to polling.
+SOCKETS_PER_USER = 10
+# Clients only send pings; messages are posted over HTTP, where they are checked.
+MESSAGE_LIMIT = 256
 
 
 class Room(DurableObject):
@@ -14,65 +22,46 @@ class Room(DurableObject):
         self.env = env
 
     async def fetch(self, request):
-        """Accept the WebSocket upgrade for one member of the room's user pair."""
-        upgrade_header = request.headers.get("Upgrade")
-        if not upgrade_header or upgrade_header.lower() != "websocket":
-            return Response("Expected WebSocket upgrade", status=400)
-
-        # The Worker authenticates the session cookie before forwarding here.
+        """Accepts a WebSocket for one member of the pair, whom the Worker authenticated."""
         user_id = request.headers.get("X-Eco-User")
         if not user_id:
             return Response("Missing X-Eco-User header", status=401)
+        if len(self.state.getWebSockets(user_id)) >= SOCKETS_PER_USER:
+            return Response("Too many open connections", status=429)
 
         client, server = WebSocketPair.new().object_values()
-        self.state.acceptWebSocket(server)
-
-        # Tag the socket so the room can tell the pair members apart if needed.
-        try:
-            server.serializeAttachment(
-                to_js({"user_id": user_id}, dict_converter=Object.fromEntries)
-            )
-        except Exception as error:  # noqa: BLE001 - JavaScript WebSocket calls can raise arbitrary errors.
-            print(f"Failed to tag WebSocket with user id: {error}")
-
+        self.state.acceptWebSocket(server, to_js([user_id]))
         return Response(None, status=101, web_socket=client)
 
     async def webSocketMessage(self, ws, message):
-        """Reply to client pings; message persistence happens over HTTP."""
+        """Answers pings and ignores anything else."""
         try:
+            if not isinstance(message, str) or len(message) > MESSAGE_LIMIT:
+                ws.close(1009, "Message too large")
+                return
             data = json.loads(message)
-        except (TypeError, ValueError):
+            if isinstance(data, dict) and data.get("type") == "ping":
+                ws.send(json.dumps({"type": "pong"}))
+        except ValueError:
             return
-
-        if not isinstance(data, dict) or data.get("type") != "ping":
-            return
-
-        try:
-            ws.send(json.dumps({"type": "pong"}))
         except Exception as error:  # noqa: BLE001 - JavaScript WebSocket calls can raise arbitrary errors.
-            print(f"Failed to send pong: {error}")
+            log_error("socket_reply_failed", error)
 
     async def webSocketClose(self, ws, code, reason, wasClean):
-        """Log disconnects so active session counts stay observable."""
-        try:
+        """Completes the closing handshake. Codes such as 1006 cannot be sent back, which is harmless."""
+        with suppress(Exception):
             ws.close(code, reason)
-        except Exception as error:  # noqa: BLE001 - JavaScript WebSocket calls can raise arbitrary errors.
-            print(f"Failed to close WebSocket: {error}")
-
-        active_connections = len(self.state.getWebSockets())
-        print(f"Client disconnected. Active sessions: {active_connections}")
 
     async def webSocketError(self, ws, error):
-        """Close the errored socket; per-socket failures are isolated."""
+        """Closes the failed socket; the others stay open."""
+        log_error("socket_failed")
         try:
             ws.close(1011, "WebSocket error")
         except Exception as close_error:  # noqa: BLE001 - JavaScript WebSocket calls can raise arbitrary errors.
-            print(f"Failed to close errored WebSocket: {close_error}")
-
-        print(f"WebSocket error: {error}")
+            log_error("socket_close_failed", close_error)
 
     async def broadcast(self, payload: dict) -> int:
-        """Send a JSON payload to every socket in the room and return how many were reached."""
+        """Sends a JSON payload to every socket in the room and returns how many were reached."""
         message = json.dumps(payload)
         reached = 0
 
@@ -81,6 +70,6 @@ class Room(DurableObject):
                 ws.send(message)
                 reached += 1
             except Exception as error:  # noqa: BLE001 - JavaScript WebSocket calls can raise arbitrary errors.
-                print(f"Failed to broadcast to session: {error}")
+                log_error("socket_send_failed", error)
 
         return reached

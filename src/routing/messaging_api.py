@@ -1,95 +1,78 @@
-from flask import request, session
+from flask import request
 from sqlalchemy import and_, or_
 
-from lib.database import sql
-from lib.models import Message
+from lib import accounts
+from lib.database import commit, sql
+from lib.models import Message, User
 from lib.socket import notify
 from main import app
+from utils import require_login
+
+MESSAGE_LIMIT = 2000
 
 
-@app.route("/api/messages", methods=["GET", "POST"])
-def api_messages():
-    if request.method == "GET":
-        current_user_id = session.get("user_id")
-        if not current_user_id:
-            return {"error": "Unauthorized"}, 401
+@app.route("/api/messages", methods=["GET"])
+@require_login
+def list_messages():
+    user_id = accounts.require_user().id
+    receiver_id = request.args.get("receiver_id")
+    if request.args.get("sender_id") != user_id:
+        return {"error": "Forbidden"}, 403
+    if not receiver_id:
+        return {"error": "receiver_id is required"}, 400
+    try:
+        limit = int(request.args.get("limit") or 50)
+    except ValueError:
+        return {"error": "limit must be an integer"}, 400
+    if not 1 <= limit <= 100:
+        return {"error": "limit must be between 1 and 100"}, 400
 
-        sender_id = request.args.get("sender_id")
-        receiver_id = request.args.get("receiver_id")
-        if sender_id != current_user_id:
-            return {"error": "Forbidden"}, 403
-        if not receiver_id:
-            return {"error": "receiver_id is required"}, 400
-        limit_parameter = request.args.get("limit")
-        if limit_parameter:
-            try:
-                limit = int(limit_parameter)
-            except ValueError:
-                return {"error": "limit must be an integer"}, 400
-        else:
-            limit = 50
-        if not 1 <= limit <= 100:
-            return {"error": "limit must be between 1 and 100"}, 400
-
-        # Query messages in the database
-        messages = (
-            sql.session.query(Message)
-            .filter(
-                or_(
-                    and_(
-                        Message.sender_id == sender_id,
-                        Message.receiver_id == receiver_id,
-                    ),
-                    and_(
-                        Message.sender_id == receiver_id,
-                        Message.receiver_id == sender_id,
-                    ),
-                )
+    messages = (
+        sql.session.query(Message)
+        .filter(
+            or_(
+                and_(Message.sender_id == user_id, Message.receiver_id == receiver_id),
+                and_(Message.sender_id == receiver_id, Message.receiver_id == user_id),
             )
-            .order_by(Message.created_at.desc())
-            .limit(limit)
-            .all()
         )
+        .order_by(Message.created_at.desc())
+        .limit(limit)
+        .all()
+    )
 
-        result = []
-        for message in messages:
-            item = message.to_dict()
-            if not message.is_visible:
-                item["message"] = ""
-            result.append(item)
-        return result
+    # A deleted message stays in the list without its text, so open conversations remove it.
+    return [
+        item if item["is_visible"] else item | {"message": ""}
+        for item in (message.to_dict() for message in messages)
+    ]
 
-    if request.method == "POST":
-        # The sender is always the logged-in session user, never the request body
-        sender_id = session.get("user_id")
-        if not sender_id:
-            return {"error": "Unauthorized"}, 401
 
-        # Get data from the request
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return {"error": "Expected a JSON object"}, 400
-        receiver_id = data.get("receiver_id")
-        content = data.get("content")
+@app.route("/api/messages", methods=["POST"])
+@require_login
+def send_message():
+    # The sender is always the signed-in user, never the request body.
+    user_id = accounts.require_user().id
 
-        if not isinstance(receiver_id, str) or not receiver_id:
-            return {"error": "receiver_id is required"}, 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return {"error": "Expected a JSON object"}, 400
+    receiver_id = data.get("receiver_id")
+    content = data.get("content")
 
-        if not isinstance(content, str) or not content.strip():
-            return {"error": "Message content cannot be empty"}, 400
+    if not isinstance(receiver_id, str) or not receiver_id:
+        return {"error": "receiver_id is required"}, 400
+    if not isinstance(content, str) or not content.strip():
+        return {"error": "Message content cannot be empty"}, 400
+    if len(content) > MESSAGE_LIMIT:
+        return {"error": f"Messages are limited to {MESSAGE_LIMIT} characters"}, 400
+    if sql.session.get(User, receiver_id) is None:
+        return {"error": "This member does not exist"}, 404
 
-        # Create a new message
-        message = Message(
-            sender_id=sender_id,
-            receiver_id=receiver_id,
-            message=content,
-            is_visible=True,
-        )
+    message = Message(sender_id=user_id, receiver_id=receiver_id, message=content)
+    sql.session.add(message)
+    if not commit("message_failed"):
+        return {"error": "The message could not be sent"}, 503
 
-        # Save the message to the database
-        sql.session.add(message)
-        sql.session.commit()
-
-        notify(sender_id, receiver_id, {"type": "message", "data": message.to_dict()})
-
-        return message.to_dict(), 201
+    result = message.to_dict()
+    notify(user_id, receiver_id, {"type": "message", "data": result})
+    return result, 201

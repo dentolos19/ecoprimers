@@ -1,75 +1,84 @@
+import io
 import unittest
-from types import SimpleNamespace
-from unittest.mock import patch
 
-from flask import session
-from sqlalchemy.orm import Session
+from support import AppTestCase
 
-from lib.database import sqlite_engine
-from lib.models import Base, Post, User
-from main import app
-from routing.community import community_delete, community_edit
+from lib.models import Post, PostSaved, User, UserFollow
 
 
-class CommunityAccessTests(unittest.TestCase):
+class CommunityAccessTests(AppTestCase):
     def setUp(self):
-        self.engine = sqlite_engine()
-        tables = [
-            Base.metadata.tables[name]
-            for name in ("users", "posts", "post_comments", "post_likes", "post_save")
-        ]
-        Base.metadata.create_all(self.engine, tables=tables)
-        self.db = Session(self.engine, expire_on_commit=False)
-        self.db.add_all(
-            [
-                User(
-                    id=name, email=f"{name}@example.test", name=name, password="unused"
-                )
-                for name in ("alice", "bob")
-            ]
-            + [Post(id="post", user_id="bob", content="original", shares=0)]
-        )
-        self.db.commit()
-        self.previous_secret = app.secret_key
-        app.secret_key = "test-secret"
-        self.patches = [
-            patch("routing.community.sql", SimpleNamespace(session=self.db)),
-            patch("routing.community.render_template", return_value="not found"),
-        ]
-        for active in self.patches:
-            active.start()
-
-    def tearDown(self):
-        for active in reversed(self.patches):
-            active.stop()
-        app.secret_key = self.previous_secret
-        self.db.close()
-        self.engine.dispose()
+        super().setUp()
+        self.add(Post(id="post", user_id="bob", content="original", shares=0))
 
     def test_only_author_can_edit_or_delete_a_post(self):
-        with app.test_request_context(
-            "/community/posts/post", method="POST", data={"content": "changed"}
-        ):
-            session["user_id"] = "alice"
-            self.assertEqual(community_edit("post")[1], 404)
-        with app.test_request_context("/community/posts/post/delete", method="POST"):
-            session["user_id"] = "alice"
-            self.assertEqual(community_delete("post")[1], 404)
-        self.assertEqual(
-            self.db.query(Post).filter_by(id="post").one().content, "original"
+        alice, bob = self.browser("alice"), self.browser("bob")
+        url = "/community/posts/post"
+        self.assertEqual(alice.get(url).status_code, 404)
+        self.assertEqual(alice.post(url, data={"content": "changed"}).status_code, 404)
+        self.assertEqual(alice.post(f"{url}/delete").status_code, 404)
+        self.assertEqual(self.fetch(Post, "post").content, "original")
+
+        self.assertEqual(bob.post(url, data={"content": "updated"}).status_code, 302)
+        self.assertEqual(self.fetch(Post, "post").content, "updated")
+        self.assertEqual(bob.post(f"{url}/delete").status_code, 302)
+        self.assertIsNone(self.fetch(Post, "post"))
+
+    def test_saving_toggles(self):
+        browser = self.browser("alice")
+        for count in (1, 0):
+            browser.post("/community/posts/post/save")
+            self.assertEqual(self.db.query(PostSaved).count(), count)
+            self.db.rollback()
+
+    def test_following_toggles_and_never_targets_yourself(self):
+        browser = self.browser("alice")
+        browser.post("/profile/alice")
+        self.assertEqual(self.db.query(UserFollow).count(), 0)
+        browser.post("/community/posts/bob/follow")
+        follow = self.db.query(UserFollow).one()
+        self.assertEqual((follow.user_id, follow.follower_id), ("bob", "alice"))
+
+    def test_rejects_a_file_that_is_not_an_image(self):
+        response = self.browser("alice").post(
+            "/community/post",
+            data={
+                "content": "hello",
+                "image": (io.BytesIO(b"<script>alert(1)</script>"), "x.png"),
+            },
         )
-        with app.test_request_context(
-            "/community/posts/post", method="POST", data={"content": "updated"}
-        ):
-            session["user_id"] = "bob"
-            self.assertEqual(community_edit("post").status_code, 302)
-        self.assertEqual(
-            self.db.query(Post).filter_by(id="post").one().content, "updated"
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.db.query(Post).count(), 1)
+
+    def test_content_is_escaped(self):
+        self.fetch(Post, "post").content = "<img src=x onerror=alert(1)>"
+        self.db.commit()
+        page = self.browser("alice").get("/community").text
+        self.assertNotIn("<img src=x", page)
+        self.assertIn("&lt;img src=x", page)
+
+    def test_feed_is_paged(self):
+        self.add(
+            *(Post(user_id="bob", content=f"post-{n}", shares=0) for n in range(30))
         )
-        with app.test_request_context("/community/posts/post/delete", method="POST"):
-            session["user_id"] = "bob"
-            self.assertEqual(community_delete("post").status_code, 302)
-        self.assertIsNone(self.db.get(Post, "post"))
+        browser = self.browser("alice")
+        self.assertIn("Older Posts", browser.get("/community").text)
+        last = browser.get("/community?page=2").text
+        self.assertIn("Newer Posts", last)
+        self.assertNotIn("Older Posts", last)
+
+
+class ProfilePrivacyTests(AppTestCase):
+    def test_only_the_owner_sees_their_email_and_birthday(self):
+        user = self.fetch(User, "bob")
+        user.birthday, user.security = "2000-01-02", "old-secret-answer"
+        self.db.commit()
+        for viewer, visible in (("alice", False), ("bob", True)):
+            page = self.browser(viewer).get("/profile/bob").text
+            with self.subTest(viewer=viewer):
+                self.assertEqual("bob@example.test" in page, visible)
+                self.assertEqual("2000-01-02" in page, visible)
+                self.assertNotIn("old-secret-answer", page)
 
 
 if __name__ == "__main__":

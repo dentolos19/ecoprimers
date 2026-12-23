@@ -66,9 +66,8 @@ class D1Tests(unittest.TestCase):
         )
         self.modules.start()
         self.binding = Binding()
-        self.binding.connection.executescript(
-            (ROOT / "migrations" / "0001_initial.sql").read_text()
-        )
+        for path in sorted((ROOT / "migrations").glob("*.sql")):
+            self.binding.connection.executescript(path.read_text())
         self.engine = create_engine(
             "sqlite+d1://", creator=lambda: d1.connect(self.binding)
         )

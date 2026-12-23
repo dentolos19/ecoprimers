@@ -1,106 +1,73 @@
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 
-from flask import flash, redirect, render_template, request, session, url_for
-from newsapi.newsapi_exception import NewsAPIException
-from requests.exceptions import RequestException
-from sqlalchemy.exc import SQLAlchemyError
+from flask import abort, flash, redirect, render_template, request, session, url_for
+from sqlalchemy.orm import joinedload
 
-from lib.database import sql
-from lib.models import Event, EventAttendee, User
+from lib import accounts, news, weather
+from lib.database import commit, sql
+from lib.models import Event, EventAttendee
 from main import app
-from utils import (
-    check_admin_status,
-    check_logged_in,
-    get_weather_data,
-    is_web_url,
-    redirect_back,
-    require_login,
-)
+from utils import redirect_back, require_login, text_field
 
 
 @app.context_processor
 def init():
-    essentials = {
-        "any": any,
+    user = accounts.current_user()
+    return {
         "len": len,
-        "str": str,
-        "env": os.environ,
-        "range": range,
         "enumerate": enumerate,
         "static": lambda path: (
             "/" + path.lstrip("/")
             if path.lstrip("/") == "icon.png"
             else "/static/" + path.lstrip("/")
         ),
-    }
-
-    utils = {
+        "turnstile_site_key": os.environ.get("TURNSTILE_SITE_KEY", ""),
+        "password_rule": accounts.PASSWORD_RULE,
         "current_date": datetime.now(UTC).date().isoformat(),
-        "is_logged_in": check_logged_in(),
-        "is_admin_user": check_admin_status(),
-        "dark_mode_enabled": session.get("dark_mode", True),
+        "is_logged_in": user is not None,
+        "is_admin_user": accounts.is_admin(),
+        "user_id": user.id if user else None,
+        # `None` until the user picks one, which leaves the choice to their system.
+        "dark_mode": session.get("dark_mode"),
     }
 
-    return {**essentials, **utils}
 
-
-@app.errorhandler(404)
-def error_notfound(error: Exception):
-    return render_template("error.html", error=error), 404
-
-
-@app.errorhandler(Exception)
-def error_exception(error: Exception):
-    return render_template("error.html", error=error)
-
-
-@app.route("/functions/darkmode")
+@app.route("/functions/darkmode", methods=["POST"])
 def toggle_dark_mode():
-    session["dark_mode"] = not session.get("dark_mode", True)
+    session["dark_mode"] = request.form.get("theme") != "light"
     return redirect_back(url_for("home"))
 
 
 @app.route("/")
 @app.route("/home")
 def home():
-    from newsapi import NewsApiClient
+    return render_template("home.html", articles=news.latest()[:3])
 
-    articles = []
-    news_api = NewsApiClient(api_key=os.environ.get("NEWS_API_KEY"))
 
+@app.route("/news", endpoint="news")
+def news_page():
+    return render_template("news.html", articles=news.latest())
+
+
+def iso_date(name: str) -> str | None:
+    """Returns a date from the query string, ignoring anything that is not one."""
     try:
-        news = news_api.get_everything(
-            q="(climate change OR global warming OR environmental OR sustainability OR "
-            "renewable energy OR pollution OR biodiversity OR conservation OR "
-            "carbon emissions OR green energy) "
-            "-pope -sex -hospital -death -violence -war -sport -game",
-            language="en",
-            sort_by="publishedAt",
-            page_size=3,
-            domains="reuters.com,theguardian.com,bbc.com,nationalgeographic.com,"
-            "scientificamerican.com,nature.com,sciencedaily.com,"
-            "theconversation.com,sciencenews.org",
-        )
-        articles = [item for item in news["articles"] if is_web_url(item.get("url"))]
-    except (NewsAPIException, RequestException, KeyError) as e:
-        print(f"Error fetching news: {e}")
-
-    return render_template("home.html", articles=articles)
+        return date.fromisoformat(request.args.get(name, "")).isoformat()
+    except ValueError:
+        return None
 
 
 @app.route("/events")
 @require_login
 def events():
-    # Get filter values from the request
-    from_date = request.args.get("fromDate")
-    to_date = request.args.get("toDate")
+    from_date = iso_date("fromDate")
+    to_date = iso_date("toDate")
     location = request.args.get("location")
-    search_query = request.args.get("search", "")  # Get the search query if provided
+    search_query = request.args.get("search", "").strip()
 
-    # Query the database for events based on filter values
-    query = sql.session.query(Event)
+    query = sql.session.query(Event).options(joinedload(Event.attendees))
 
     if from_date:
         query = query.filter(Event.date >= from_date)
@@ -115,10 +82,15 @@ def events():
             | Event.description.ilike(f"%{search_query}%")
         )
 
-    events = query.all()
-    all_events = sql.session.query(Event).all()
+    locations = (
+        sql.session.query(Event.location).distinct().order_by(Event.location).all()
+    )
 
-    return render_template("events.html", events=events, all_events=all_events)
+    return render_template(
+        "events.html",
+        events=query.order_by(Event.date.desc()).all(),
+        locations=[location for (location,) in locations],
+    )
 
 
 @app.route("/donation", methods=["GET", "POST"])
@@ -144,78 +116,53 @@ def donation():
     return render_template("donation.html")
 
 
+def find_event(event_id: str | None) -> Event:
+    event = sql.session.get(Event, event_id) if event_id else None
+    if event is None:
+        abort(404, "This event does not exist or was removed.")
+    return event
+
+
+def find_attendance(event_id: str) -> EventAttendee | None:
+    user = accounts.current_user()
+    if user is None:
+        return None
+    return (
+        sql.session.query(EventAttendee)
+        .filter_by(event_id=event_id, user_id=user.id)
+        .first()
+    )
+
+
 @app.route("/event/details")
 def event_info():
-    event_id = request.args.get("id")
-    event = sql.session.query(Event).filter_by(id=event_id).first()
-
-    if event is None:
-        return render_template("error.html", error="Event not found"), 404
-
-    # num of attendees
-    attendee_num = len(event.attendees)
-
-    location = event.location
-    weather_data = get_weather_data(location)
-
-    if weather_data:
-        rain_chance = weather_data["rain_chance"]
-        temperature = weather_data["temperature"]
-        weather_description = weather_data["weather_description"]
-    else:
-        rain_chance = None
-        temperature = None
-        weather_description = "Weather data unavailable"
-
+    event = find_event(request.args.get("id"))
     return render_template(
         "event-details.html",
         event=event,
-        rain_chance=rain_chance,
-        temperature=temperature,
-        weather_description=weather_description,
-        attendee_num=attendee_num,
+        attending=find_attendance(event.id) is not None,
+        weather=weather.current(event.location),
     )
 
 
 @app.route("/event/signup", methods=["GET", "POST"])
 @require_login
 def event_signup():
-    # The redirects pass the ID to url_for, which keeps it inside a same-site URL.
-    event_id = request.args.get(  # nosemgrep: python.flask.security.open-redirect.open-redirect
-        "id"
-    )
-    user_id = session.get("user_id")  # Get the logged-in user's ID from the session
+    event = find_event(request.args.get("id"))
+    event_id = event.id
+    user = accounts.require_user()
 
-    # Fetch event details from the database
-    event = sql.session.query(Event).filter_by(id=event_id).first()
-    if not event:
-        flash("Event not found", "danger")
-        return redirect(url_for("events"))
-
-    existing_attendee = (
-        sql.session.query(EventAttendee)
-        .filter_by(event_id=event_id, user_id=user_id)
-        .first()
-    )
-    if existing_attendee:
+    if find_attendance(event_id):
         flash("You are already signed up for this event.", "info")
         return redirect(url_for("event_info", id=event_id))
 
-    user = sql.session.query(User).filter_by(id=user_id).first()
-    if not user:
-        flash("User not found", "danger")
-        return redirect(url_for("login"))
-
     if request.method == "POST":
-        try:
-            attendee = EventAttendee(event_id=event_id, user_id=user_id)
-            sql.session.add(attendee)
-            sql.session.commit()
+        sql.session.add(EventAttendee(event_id=event_id, user_id=user.id))
+        if commit("event_signup_failed", event_id=event_id):
             flash("You have successfully signed up for the event!", "success")
-            return redirect(url_for("event_info", id=event_id))
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"Error signing up for the event. Error: {e}", "danger")
+        else:
+            flash("We could not sign you up. Please try again.", "danger")
+        return redirect(url_for("event_info", id=event_id))
 
     return render_template("event-signup.html", event=event, user=user)
 
@@ -223,28 +170,18 @@ def event_signup():
 @app.route("/event/withdraw", methods=["POST"])
 @require_login
 def event_withdraw():
-    # The redirects pass the ID to url_for, which keeps it inside a same-site URL.
-    event_id = request.form.get(  # nosemgrep: python.flask.security.open-redirect.open-redirect
-        "event_id"
-    )
-    user_id = session.get("user_id")
+    event_id = find_event(text_field("event_id", 100)).id
 
-    attendee = (
-        sql.session.query(EventAttendee)
-        .filter_by(event_id=event_id, user_id=user_id)
-        .first()
-    )
+    attendee = find_attendance(event_id)
     if not attendee:
         flash("You are not signed up for this event.", "info")
         return redirect(url_for("event_info", id=event_id))
 
-    try:
-        sql.session.delete(attendee)
-        sql.session.commit()
+    sql.session.delete(attendee)
+    if commit("event_withdrawal_failed", event_id=event_id):
         flash("You have successfully withdrawn from the event.", "success")
-    except SQLAlchemyError as e:
-        sql.session.rollback()
-        flash(f"Error withdrawing from the event. Error: {e}", "danger")
+    else:
+        flash("We could not withdraw you. Please try again.", "danger")
 
     return redirect(url_for("event_info", id=event_id))
 

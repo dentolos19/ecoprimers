@@ -90,7 +90,8 @@ export const App = Effect.gen(function* () {
     // A request for a file in `public` is served by the asset layer and never starts Python; every other request
     // reaches Flask.
     assets: { directory: "./public" },
-    // Edge hits skip the Worker. Only `/assets/<id>` sends a public `Cache-Control`, and its content never changes.
+    // Edge hits skip the Worker. Only `/assets/<id>` sends a public `Cache-Control`, and its content never changes; every
+    // other response says `no-store`, because the cache keeps a response without the header for two hours.
     cache: { enabled: true, crossVersionCache: true },
     // Production is served only on its custom domain; other stages use their workers.dev URL.
     domain: production ? domain : undefined,
@@ -120,7 +121,7 @@ export const App = Effect.gen(function* () {
 
       DATABASE: database,
       BUCKET: bucket,
-      // Throttle sign-in and password resets by client IP and by the account they target.
+      // Throttle sign-in, sign-up, and password resets by client IP and by the account they target.
       AUTH_ACCOUNT_LIMIT: Cloudflare.RateLimit("AUTH_ACCOUNT_LIMIT", {
         namespaceId: namespace + 1,
         simple: { limit: 5, period: 60 },
@@ -128,6 +129,16 @@ export const App = Effect.gen(function* () {
       AUTH_IP_LIMIT: Cloudflare.RateLimit("AUTH_IP_LIMIT", {
         namespaceId: namespace,
         simple: { limit: 10, period: 60 },
+      }),
+      // Caps what one user can spend on OpenRouter with the assistant, task checks, and dashboard recommendations.
+      AI_LIMIT: Cloudflare.RateLimit("AI_LIMIT", {
+        namespaceId: namespace + 2,
+        simple: { limit: 10, period: 60 },
+      }),
+      // Sends one address at most one password reset email a minute.
+      EMAIL_LIMIT: Cloudflare.RateLimit("EMAIL_LIMIT", {
+        namespaceId: namespace + 3,
+        simple: { limit: 1, period: 60 },
       }),
       // Fans direct messages out to WebSockets. The class is `Room` in `src/lib/room.py`.
       ROOMS: Cloudflare.DurableObject("Room"),

@@ -1,24 +1,33 @@
-{% extends "base.html" %}
-
-{% block title %}
-Search results
-{% endblock %}
-
-{% block body %}
-
-{% if messages %}
-<div class="list-group">
-  {% for message in messages %}
-  <div class="message card bg text rounded-3">
-    <div class="card-body">
-      <h5 class="card-title">{{ message.sender.name }}</h5>
-      <p class="card-text">{{message.message}}</p>
+{% extends "base.html" %} {% block title %}Search Messages{% endblock %} {% block body %}
+<div class="container py-3">
+  <div class="card mx-auto" style="max-width: 600px">
+    <div class="card-body vstack gap-3">
+      <h1 class="card-title h5 m-0">Search Messages</h1>
+      <form class="d-flex gap-2" method="get" action="{{ url_for('search_messages') }}" role="search">
+        <label class="visually-hidden" for="search-query">Search Messages</label>
+        <input
+          id="search-query"
+          class="form-control"
+          type="search"
+          name="search_query"
+          value="{{ search_query }}"
+          placeholder="Search messages"
+          required
+        />
+        <button class="btn btn-primary" type="submit">Search</button>
+      </form>
+    </div>
+    <div class="list-group list-group-flush">
+      {% for message in messages %} {% set other = message.receiver if message.sender_id == user_id else message.sender
+      %}
+      <a class="list-group-item list-group-item-action py-3" href="{{ url_for('messaging', receiver_id=other.id) }}">
+        <h2 class="h6 m-0">{{ message.sender.name }} to {{ message.receiver.name }}</h2>
+        <p class="m-0 text-break">{{ message.message }}</p>
+      </a>
+      {% else %}
+      <p class="list-group-item text-body-secondary m-0 py-3 text-center">No messages match your search.</p>
+      {% endfor %}
     </div>
   </div>
-  {% endfor %}
-</div>
-{% else %}
-<p class="text-body-secondary">No messages found matching your search query.</p>
-{% endif %}
 </div>
 {% endblock %}

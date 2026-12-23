@@ -26,13 +26,6 @@ def get(name: str, default: str | None = None) -> str | None:
     return os.environ.get(name, default)
 
 
-def require(name: str) -> str:
-    value = os.environ.get(name, "").strip()
-    if not value:
-        raise RuntimeError(f"{name} is required.")
-    return value
-
-
 def binding(name: str) -> Any:
     """Return a Cloudflare binding for the current Flask request."""
     return getattr(request.environ["workers.env"], name)

@@ -73,8 +73,11 @@ class User(Base):
     points: Mapped[int] = mapped_column(default=0)
     bio: Mapped[str | None]
     birthday: Mapped[str | None]  # TODO: Use datetime
+    # The old password reset answer. Reset links replaced it and nothing reads it.
     security: Mapped[str | None]
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.USER)
+    # When the user last proved they own `email`, with Google sign-in or a password reset link.
+    email_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
 
     followings: Mapped[list["UserFollow"]] = relationship(
         back_populates="user", foreign_keys="UserFollow.user_id"

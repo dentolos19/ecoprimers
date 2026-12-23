@@ -1,85 +1,89 @@
-{% extends "base.html" %} {% block scripts %}
+{% extends "base.html" %} {% block title %}Rewards{% endblock %} {% block scripts %}
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-{% endblock %} {% block styles %}
-<style>
-  .rewards {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-  }
-</style>
-{% endblock %} {% block body %}
+{% endblock %} {% block body %} {% set turnstile_theme = "auto" if dark_mode is none else ("dark" if dark_mode else
+"light") %}
 <div class="container my-4">
   <!-- Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="m-0 text-center">Rewards</h3>
-    <div class="btn-group">
-      <a class="btn btn-primary" href="{{ url_for('tasks') }}">{{ user.points }} points</a>
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h1 class="h3 m-0">Rewards</h1>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="badge text-bg-success fs-6">{{ user.points }} points</span>
+      <a class="btn btn-secondary" href="{{ url_for('tasks') }}">View Tasks</a>
       <a class="btn btn-secondary" href="{{ url_for('transactions') }}">View Transactions</a>
     </div>
   </div>
 
-  {% if products %}
   <!-- Rewards -->
-  <div class="rewards gap-2">
-    {% for index, product in enumerate(products) %}
-    <div class="card" style="cursor: pointer" data-bs-toggle="modal" data-bs-target="#modal-{{ index }}">
+  {% if products %}
+  <div class="card-grid">
+    {% for product in products %}
+    <article class="card">
       <img
-        class="card-img-top"
-        style="aspect-ratio: 1 / 1; object-fit: cover"
-        src="{{ product.image_url }}"
-        alt="{{ product.name }}"
+        class="card-img-top object-fit-cover"
+        style="aspect-ratio: 1 / 1"
+        src="{{ product.image_url or static('img/placeholder.png') }}"
+        alt=""
+        loading="lazy"
       />
-      <div class="card-body">
-        <h5 class="card-title">{{ product.name }}</h5>
+      <div class="card-body d-flex flex-column">
+        <h2 class="card-title h5">{{ product.name }}</h2>
         <p class="card-text">{{ product.points }} pts</p>
+        <button
+          class="btn btn-primary mt-auto"
+          type="button"
+          data-bs-toggle="modal"
+          data-bs-target="#reward-{{ product.id }}"
+          aria-label="View {{ product.name }}"
+        >
+          View
+        </button>
       </div>
-
-      <!-- Modal -->
-      <div id="modal-{{ index }}" class="modal fade" tabindex="-1">
-        <div class="modal-dialog">
-          <form class="modal-content" method="post" action="{{ url_for('redeem_reward', product_id=product.id) }}">
-            <!-- Modal Content -->
-            <div class="modal-header">
-              <h5 class="modal-title">
-                <span>{{ product.name }}</span>
-                <span class="badge text-bg-primary">{{ product.points }}</span>
-              </h5>
-              <button class="btn-close" type="button" data-bs-dismiss="modal"></button>
-            </div>
-            <img class="img-fluid" src="{{ product.image_url }}" alt="{{ product.name }}" />
-            <div class="modal-body">
-              <div>{{ product.description if product.description else "No description provided." }}</div>
-              {% if product.stock > 0 and user.points >= product.points %}
-              <div class="d-flex justify-content-center mt-2">
-                <div
-                  class="cf-turnstile"
-                  data-action="redeem-reward"
-                  data-sitekey="{{ env.get('TURNSTILE_SITE_KEY') }}"
-                  data-theme="dark"
-                ></div>
-              </div>
-              {% endif %}
-            </div>
-            <div class="modal-footer justify-content-between">
-              <div>
-                <strong>Current Stock: </strong>
-                <span>{{ product.stock }}</span>
-              </div>
-              {% if product.stock <= 0 %} <button class="btn btn-primary" type="button" disabled>Out of Stock</button>
-              {% elif user.points >= product.points %}
-              <button class="btn btn-primary" type="submit">Redeem ({{ product.points }} pts)</button>
-              {% else %}
-              <button class="btn btn-primary" type="button" disabled>Not enough points</button>
-              {% endif %}
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
-  {% else %}
-  <div class="alert alert-info" role="alert">No rewards available</div>
+
+  {% for product in products %} {% set redeemable = product.stock > 0 and user.points >= product.points %}
+  <div id="reward-{{ product.id }}" class="modal fade" tabindex="-1" aria-labelledby="reward-title-{{ product.id }}">
+    <div class="modal-dialog">
+      <form class="modal-content" method="post" action="{{ url_for('redeem_reward', product_id=product.id) }}">
+        <div class="modal-header">
+          <h2 id="reward-title-{{ product.id }}" class="modal-title h5">{{ product.name }}</h2>
+          <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <img
+          class="img-fluid"
+          src="{{ product.image_url or static('img/placeholder.png') }}"
+          alt=""
+          loading="lazy"
+        />
+        <div class="modal-body">
+          <p>{{ product.description or "No description provided." }}</p>
+          <p class="m-0">
+            <strong>Price:</strong> {{ product.points }} pts <span class="mx-1">&bullet;</span> <strong>In Stock:</strong>
+            {{ product.stock }}
+          </p>
+          {% if redeemable %}
+          <div class="d-flex justify-content-center mt-3">
+            <div
+              class="cf-turnstile"
+              data-action="redeem-reward"
+              data-sitekey="{{ turnstile_site_key }}"
+              data-theme="{{ turnstile_theme }}"
+            ></div>
+          </div>
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" type="button" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" type="submit" {% if not redeemable %}disabled{% endif %}>
+            {{ "Out of Stock" if product.stock <= 0 else ("Redeem" if redeemable else "Not Enough Points") }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endfor %} {% else %}
+  <div class="alert alert-info" role="status">No rewards yet. Check back soon.</div>
   {% endif %}
 </div>
 {% endblock %}

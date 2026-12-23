@@ -1,0 +1,66 @@
+{# Form fields with a visible label, an optional hint, and the right attributes. Extra arguments become attributes. #}
+{% macro label(name, text, required) %}
+<label class="form-label" for="{{ name }}"
+  >{{ text }}{% if not required %} <span class="text-body-secondary">(Optional)</span>{% endif %}</label
+>
+{% endmacro %}
+
+{% macro hint_text(name, hint) %} {% if hint %}
+<div id="{{ name }}-hint" class="form-text">{{ hint }}</div>
+{% endif %} {% endmacro %}
+
+{% macro field(name, text, value="", type="text", required=true, hint=none) %}
+<div>
+  {{ label(name, text, required) }}
+  <input
+    class="form-control"
+    type="{{ type }}"
+    id="{{ name }}"
+    name="{{ name }}"
+    value="{{ value if value is not none }}"
+    {% if required %}required{% endif %}
+    {% if hint %}aria-describedby="{{ name }}-hint"{% endif %}
+    {{ kwargs | xmlattr }} {# nosemgrep: generic.html-templates.security.unquoted-attribute-var.unquoted-attribute-var -- xmlattr quotes and escapes #}
+  />
+  {{ hint_text(name, hint) }}
+</div>
+{% endmacro %}
+
+{% macro area(name, text, value="", required=true, rows=4) %}
+<div>
+  {{ label(name, text, required) }}
+  <textarea
+    class="form-control"
+    id="{{ name }}"
+    name="{{ name }}"
+    rows="{{ rows }}"
+    {% if required %}required{% endif %}
+    {{ kwargs | xmlattr }} {# nosemgrep: generic.html-templates.security.unquoted-attribute-var.unquoted-attribute-var -- xmlattr quotes and escapes #}
+  >{{ "\n" }}{{ value if value is not none }}</textarea>
+</div>
+{% endmacro %}
+
+{% macro image(text="Image", current=none, alt="", required=false) %}
+<div>
+  {{ label("image", text, required) }} {% if current %}
+  <img class="img-fluid mb-2 w-100 rounded" src="{{ current }}" alt="{{ alt }}" />
+  {% endif %}
+  <input
+    class="form-control"
+    type="file"
+    id="image"
+    name="image"
+    accept="image/png,image/jpeg,image/gif"
+    aria-describedby="image-hint"
+    {% if required %}required{% endif %}
+  />
+  {{ hint_text("image", "PNG, JPEG, or GIF, up to 8 MB.") }}
+</div>
+{% endmacro %}
+
+{% macro actions(cancel, submit, style="primary") %}
+<div class="d-flex justify-content-end mt-4 gap-2">
+  <a class="btn btn-secondary" href="{{ cancel }}">Cancel</a> {# nosemgrep: generic.html-templates.security.var-in-href.var-in-href -- callers pass url_for results #}
+  <button class="btn btn-{{ style }}" type="submit">{{ submit }}</button>
+</div>
+{% endmacro %}

@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %} {% from "components/admin.html" import empty, panel, panel_row %} {% from
+"components/forms.html" import actions, area, field, image %} {% set title = "Manage Event" if event else "New Event" %}
+{% block title %}{{ title }}{% endblock %} {% block abody %} {% set title = "Manage Event" if event else "New Event" %}
+<div class="{{ 'split' if event else 'd-flex justify-content-center' }} container-fluid py-3">
+  <form class="card w-100" style="max-width: 600px" method="post" enctype="multipart/form-data">
+    <div class="card-body vstack gap-3">
+      <h1 class="card-title h5 m-0">{{ title }}</h1>
+      {{ field("title", "Title", form.title, maxlength=200) }} {{ area("description", "Description", form.description,
+      maxlength=5000) }} {{ field("location", "Location", form.location, maxlength=200) }} {{ field("date", "Date",
+      form.date, type="date") }} {{ image(current=event.image_url if event else none, alt="Current image") }} {{
+      actions(url_for("admin_events"), "Save Changes" if event else "Create") }}
+    </div>
+  </form>
+
+  {% if event %} {% call panel("Attendees", len(event.attendees)) %} {% for attendee in event.attendees %} {{
+  panel_row(attendee.user.name, "Signed up on " ~ attendee.created_at.strftime("%B %d, %Y"),
+  url_for("admin_users_manage", id=attendee.user_id)) }} {% else %} {{ empty("No attendees yet.") }} {% endfor %} {%
+  endcall %} {% endif %}
+</div>
+{% endblock %}

@@ -1,72 +1,89 @@
-from flask import redirect, render_template, request, session, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import and_, or_
+from sqlalchemy.orm import joinedload
 
-from lib.database import sql
+from lib import accounts
+from lib.database import commit, sql
 from lib.models import Message, Rooms, User
 from lib.socket import notify
 from main import app
-from utils import require_login
+from utils import require_login, text_field
+
+
+def ensure_room(user_id: str, receiver_id: str) -> None:
+    """Records that two members have a conversation."""
+    room = (
+        sql.session.query(Rooms)
+        .filter(
+            or_(
+                and_(Rooms.user_1 == user_id, Rooms.user_2 == receiver_id),
+                and_(Rooms.user_1 == receiver_id, Rooms.user_2 == user_id),
+            )
+        )
+        .first()
+    )
+    if not room:
+        sql.session.add(Rooms(user_1=user_id, user_2=receiver_id))
+        commit("room_creation_failed")
 
 
 @app.route("/community/messages")
-@app.route("/community/messages/<receiver_id>", methods=["GET", "POST"])
+@app.route("/community/messages/<receiver_id>")
 @require_login
 def messaging(receiver_id=None):
-    user_list = sql.session.query(User).all()
+    user_id = accounts.require_user().id
+    receiver = None
 
-    # Find or create the room for this pair so the rooms table stays populated.
     if receiver_id:
-        room = (
-            sql.session.query(Rooms)
-            .filter(
-                or_(
-                    and_(
-                        Rooms.user_1 == session["user_id"], Rooms.user_2 == receiver_id
-                    ),
-                    and_(
-                        Rooms.user_1 == receiver_id, Rooms.user_2 == session["user_id"]
-                    ),
-                )
-            )
-            .first()
-        )
-
-        if not room:
-            room = Rooms(user_1=session["user_id"], user_2=receiver_id)
-
-            sql.session.add(room)
-            sql.session.commit()
-            print(f"created room between {room.user_1} and {room.user_2}")
+        receiver = sql.session.get(User, receiver_id)
+        if receiver is None:
+            abort(404, "This member does not exist or was removed.")
+        ensure_room(user_id, receiver_id)
 
     return render_template(
         "messaging.html",
-        users=user_list,
-        sender_id=session["user_id"],
-        receiver_id=receiver_id,
+        users=sql.session.query(User.id, User.name)
+        .filter(User.id != user_id)
+        .order_by(User.name)
+        .all(),
+        sender_id=user_id,
+        receiver=receiver,
     )
 
 
 @app.route("/community/search-results")
 @require_login
 def search_messages():
-    search_query = request.args.get("search_query")
-    users = sql.session.query(User).all()
-    valid_messages = (
-        sql.session.query(Message)
-        .filter(Message.is_visible)
-        .filter(Message.message.like(f"%{search_query}%"))
-        .filter(
-            or_(
-                Message.receiver_id == session["user_id"],
-                Message.sender_id == session["user_id"],
-            )
+    user_id = accounts.require_user().id
+    search_query = request.args.get("search_query", "").strip()
+    messages = []
+    if search_query:
+        messages = (
+            sql.session.query(Message)
+            .options(joinedload(Message.sender), joinedload(Message.receiver))
+            .filter(Message.is_visible)
+            .filter(Message.message.like(f"%{search_query}%"))
+            .filter(or_(Message.receiver_id == user_id, Message.sender_id == user_id))
+            .order_by(Message.created_at.desc())
+            .limit(50)
+            .all()
         )
-        .order_by(Message.created_at)
-        .limit(50)
-        .all()
+
+    return render_template(
+        "search-results.html", messages=messages, search_query=search_query
     )
 
-    return render_template("search-results.html", messages=valid_messages, users=users)
+
+def set_visibility(message: Message, visible: bool, event: str) -> bool:
+    """Hides or restores a message and tells both members' open conversations."""
+    message_id = message.id
+    pair = (message.sender_id, message.receiver_id)
+    message.is_visible = visible
+    if not commit(event, message_id=message_id):
+        return False
+    kind = "message_restored" if visible else "message_deleted"
+    notify(*pair, {"type": kind, "message_id": message_id})
+    return True
 
 
 @app.route("/community/messages/<receiver_id>/<message_id>", methods=["POST"])
@@ -74,67 +91,52 @@ def search_messages():
 def delete_message(receiver_id, message_id):
     message = (
         sql.session.query(Message)
-        .filter(
-            Message.receiver_id == receiver_id,
-            Message.id == message_id,
-            Message.sender_id == session["user_id"],
+        .filter_by(
+            id=message_id,
+            receiver_id=receiver_id,
+            sender_id=accounts.require_user().id,
         )
         .first()
     )
-
     if message is None:
-        return "Message not found", 404
+        abort(404, "This message does not exist or was removed.")
 
-    message.is_visible = False
-    sql.session.commit()
+    if not set_visibility(message, False, "message_deletion_failed"):
+        flash("We could not delete the message. Please try again.", "danger")
 
-    notify(
-        message.sender_id,
-        message.receiver_id,
-        {"type": "message_deleted", "message_id": message_id},
-    )
-
-    return redirect(
-        url_for(
-            "messaging",
-            receiver_id=receiver_id
-            if receiver_id != session["user_id"]
-            else message.sender_id,
-        )
-    )
+    return redirect(url_for("messaging", receiver_id=receiver_id))
 
 
 @app.route("/community/messages/deleted")
 @require_login
 def deleted_messages():
-    messages = sql.session.query(Message).filter(
-        and_(Message.sender_id == session["user_id"], Message.is_visible.is_(False))
+    messages = (
+        sql.session.query(Message)
+        .options(joinedload(Message.receiver))
+        .filter_by(sender_id=accounts.require_user().id, is_visible=False)
+        .order_by(Message.created_at.desc())
+        .limit(100)
+        .all()
     )
-    return render_template("deleted_messages.html", messages=messages)
+    return render_template("deleted-messages.html", messages=messages)
 
 
 @app.route("/community/messages/deleted/restore", methods=["POST"])
 @require_login
 def restore_message():
-    message_id = request.form.get("message_restoration")
-    if not message_id:
-        return "No message ID provided", 400  # Handle missing message ID
-
     message = (
         sql.session.query(Message)
-        .filter(Message.id == message_id, Message.sender_id == session["user_id"])
+        .filter_by(
+            id=text_field("message_restoration", 100),
+            sender_id=accounts.require_user().id,
+        )
         .first()
     )
+    if message is None:
+        abort(404, "This message does not exist or was removed.")
 
-    if not message:
-        return "Message not found", 404  # Handle missing message
-
-    message.is_visible = True
-    sql.session.commit()
-
-    notify(
-        message.sender_id,
-        message.receiver_id,
-        {"type": "message_restored", "message_id": message.id},
-    )
-    return redirect(url_for("deleted_messages"))  # Redirect after restoring
+    if set_visibility(message, True, "message_restoration_failed"):
+        flash("The message was restored.", "success")
+    else:
+        flash("We could not restore the message. Please try again.", "danger")
+    return redirect(url_for("deleted_messages"))

@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %} {% block title %}Transaction{% endblock %} {% block abody %}
+<div class="d-flex justify-content-center container my-4">
+  <div class="card w-100" style="max-width: 500px">
+    <div class="card-body">
+      <h1 class="card-title h5 text-center">Transaction</h1>
+      <dl class="m-0">
+        {% for label, value in [ ("ID", transaction.id), ("Member", transaction.user.name), ("Type",
+        transaction.type.value | capitalize), ("Amount", transaction.amount ~ " pts"), ("Description",
+        transaction.description), ("Date", transaction.created_at.strftime("%B %d, %Y, %H:%M UTC")), ] %}
+        <dt>{{ label }}</dt>
+        <dd class="text-break">{{ value or "None" }}</dd>
+        {% endfor %}
+      </dl>
+      <div class="d-flex flex-wrap justify-content-end mt-4 gap-2">
+        <a class="btn btn-secondary" href="{{ url_for('admin_transactions') }}">Back</a>
+        <a class="btn btn-danger" href="{{ url_for('admin_transactions_delete', id=transaction.id) }}">Delete</a>
+        <a class="btn btn-primary" href="{{ url_for('admin_users_manage', id=transaction.user_id) }}">View User</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

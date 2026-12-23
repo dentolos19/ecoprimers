@@ -1,13 +1,21 @@
-<nav class="navbar navbar-expand-md bg-secondary-subtle shadow">
+<nav class="navbar navbar-expand-md bg-secondary-subtle shadow" aria-label="Main">
   <div class="container-fluid">
     <!-- Navigation Brand -->
     <a class="navbar-brand" href="{{ url_for('home') }}">
-      <img class="d-inline-block align-text-top" src="{{ static('/icon.png') }}" alt="Logo" width="30" height="24" />
+      <img class="d-inline-block align-text-top" src="{{ static('icon.png') }}" alt="" width="30" height="24" />
       <span class="ms-1">Eco Primers</span>
     </a>
 
     <!-- Mobile Menu -->
-    <button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#navigation">
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#navigation"
+      aria-controls="navigation"
+      aria-expanded="false"
+      aria-label="Menu"
+    >
       <span class="navbar-toggler-icon"></span>
     </button>
 
@@ -23,14 +31,18 @@
           <a class="nav-link" href="{{ url_for('events') }}">Events</a>
         </li>
         <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"> Community </a>
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            Community
+          </button>
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="{{ url_for('community') }}">Explore</a></li>
             <li><a class="dropdown-item" href="{{ url_for('community_saved') }}">Saved</a></li>
           </ul>
         </li>
         <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"> Engagement </a>
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            Engagement
+          </button>
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="{{ url_for('tasks') }}">Tasks</a></li>
             <li><a class="dropdown-item" href="{{ url_for('rewards') }}">Rewards</a></li>
@@ -38,7 +50,9 @@
           </ul>
         </li>
         <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown"> Messaging </a>
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            Messaging
+          </button>
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="{{ url_for('messaging') }}">My Messages</a></li>
             <li><a class="dropdown-item" href="{{ url_for('deleted_messages') }}">Deleted Messages</a></li>
@@ -51,20 +65,20 @@
       </ul>
 
       <!-- User Profile -->
-      <div>
-        {% if is_logged_in %}
-        <!-- Show Profile Button if user is logged in -->
-        <a class="nav-link" href="#" data-bs-toggle="dropdown">
-          <img
-            class="ratio ratio-1x1"
-            src="https://github.com/shadcn.png"
-            alt="Profile Picture"
-            style="height: 35px; border-radius: 100%"
-          />
-        </a>
+      {% if is_logged_in %}
+      <div class="dropdown">
+        <button
+          class="btn border-0 p-1"
+          type="button"
+          data-bs-toggle="dropdown"
+          aria-expanded="false"
+          aria-label="Account Menu"
+        >
+          <i class="bi bi-person-circle fs-3 lh-1" aria-hidden="true"></i>
+        </button>
         <ul class="dropdown-menu dropdown-menu-end">
           <li>
-            <a class="dropdown-item" href="{{url_for('profile')}}">View Profile</a>
+            <a class="dropdown-item" href="{{ url_for('profile') }}">View Profile</a>
           </li>
           {% if is_admin_user %}
           <li>
@@ -75,28 +89,30 @@
             <hr class="dropdown-divider" />
           </li>
           <li>
-            <a class="dropdown-item" href="{{ url_for('toggle_dark_mode') }}">
-              {{ 'Disable Dark Mode' if dark_mode_enabled else 'Enable Dark Mode' }}
-            </a>
+            <form method="post" action="{{ url_for('toggle_dark_mode') }}">
+              <button class="dropdown-item use-light" type="submit" name="theme" value="light">Use Light Mode</button>
+              <button class="dropdown-item use-dark" type="submit" name="theme" value="dark">Use Dark Mode</button>
+            </form>
           </li>
           <li>
             <hr class="dropdown-divider" />
           </li>
           <li>
-            <a class="dropdown-item" href="{{ url_for('logout') }}">Logout</a>
+            <form method="post" action="{{ url_for('logout') }}">
+              <button class="dropdown-item" type="submit">Sign Out</button>
+            </form>
           </li>
         </ul>
-        {% else %}
-        <!-- Display Login and Sign Up Buttons if user is not logged in -->
-        <div class="d-flex gap-1">
-          {% if request.path != url_for('login') %}
-          <a href="/login" class="btn btn-outline-primary">Login</a>
-          {% endif %} {% if request.path != url_for('signup') %}
-          <a href="/signup" class="btn btn-outline-secondary">Sign Up</a>
-          {% endif %}
-        </div>
+      </div>
+      {% else %}
+      <div class="d-flex gap-1">
+        {% if request.path != url_for('login') %}
+        <a class="btn btn-outline-primary" href="{{ url_for('login') }}">Sign In</a>
+        {% endif %} {% if request.path != url_for('signup') %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('signup') }}">Sign Up</a>
         {% endif %}
       </div>
+      {% endif %}
     </div>
   </div>
 </nav>

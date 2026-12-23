@@ -1,263 +1,259 @@
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
+from sqlalchemy.orm import joinedload, selectinload
 
-import utils
-from lib import storage
-from lib.database import sql
-from lib.models import Message, Post, PostComment, PostLike, PostSaved, UserFollow
+from lib import accounts, storage
+from lib.database import commit, sql
+from lib.models import (
+    Message,
+    Post,
+    PostComment,
+    PostLike,
+    PostSaved,
+    User,
+    UserFollow,
+)
 from main import app
-from utils import require_login
+from routing.profile import toggle_follow_status
+from utils import redirect_back, require_login, text_field
+
+# D1 binds at most 100 parameters per statement, and the related rows load with one per post.
+POSTS_PER_PAGE = 30
+POST_LIMIT = 5000
+COMMENT_LIMIT = 1000
+
+POST_DETAILS = (
+    joinedload(Post.user),
+    selectinload(Post.likes),
+    selectinload(Post.saves),
+    selectinload(Post.messages).joinedload(PostComment.user),
+)
 
 
-@app.context_processor
-def init_community():
-    user_id = session.get("user_id")
+def find_post(post_id: str) -> Post:
+    post = sql.session.get(Post, post_id)
+    if post is None:
+        abort(404, "This post does not exist or was removed.")
+    return post
 
-    def is_liked(likes, user_id):
-        return any(like.user_id == user_id for like in likes)
 
-    def is_saved(saves, user_id):
-        return any(save.user_id == user_id for save in saves)
+def find_own_post(post_id: str) -> Post:
+    user = accounts.require_user()
+    post = sql.session.query(Post).filter_by(id=post_id, user_id=user.id).first()
+    if post is None:
+        abort(404, "This post does not exist or was removed.")
+    return post
 
-    def is_followed(follows, user_id, follower_id):
-        return any(
-            follow.user_id == user_id and follow.follower_id == follower_id
-            for follow in follows
-        )
 
-    def is_comment(comments, user_id):
-        return any(comment.user_id == user_id for comment in comments)
-
-    return {
-        "user_id": user_id,
-        "is_liked": is_liked,
-        "is_saved": is_saved,
-        "is_followed": is_followed,
-        "is_comment": is_comment,
-    }
+def followed_members() -> list[User]:
+    user = accounts.current_user()
+    if user is None:
+        return []
+    return (
+        sql.session.query(User)
+        .join(UserFollow, UserFollow.user_id == User.id)
+        .filter(UserFollow.follower_id == user.id)
+        .order_by(User.name)
+        .distinct()
+        .all()
+    )
 
 
 @app.route("/community")
 @app.route("/community/explore")
 @require_login
 def community():
-    user_id = session.get("user_id")
-    posts = sql.session.query(Post).order_by(Post.created_at.desc()).all()
-    followings = sql.session.query(UserFollow).filter_by(follower_id=user_id).all()
+    page = min(max(request.args.get("page", 1, type=int), 1), 100_000)
+    posts = (
+        sql.session.query(Post)
+        .options(*POST_DETAILS)
+        .order_by(Post.created_at.desc(), Post.id)
+        .offset((page - 1) * POSTS_PER_PAGE)
+        .limit(POSTS_PER_PAGE + 1)
+        .all()
+    )
 
-    return render_template("community.html", posts=posts, followings=followings)
+    return render_template(
+        "community.html",
+        posts=posts[:POSTS_PER_PAGE],
+        followings=followed_members(),
+        page=page,
+        has_more=len(posts) > POSTS_PER_PAGE,
+    )
 
 
 @app.route("/community/saved")
 @require_login
 def community_saved():
-    user_id = session.get("user_id")
-    posts = sql.session.query(PostSaved).filter_by(user_id=user_id).all()
-    return render_template("community-saved.html", posts=posts)
+    saves = (
+        sql.session.query(PostSaved)
+        .options(joinedload(PostSaved.post).joinedload(Post.user))
+        .filter_by(user_id=accounts.require_user().id)
+        .order_by(PostSaved.created_at.desc())
+        .all()
+    )
+    return render_template("community-saved.html", posts=[save.post for save in saves])
 
 
 @app.route("/community/<post_id>")
 def community_posted(post_id):
-    post = sql.session.query(Post).filter_by(id=post_id).first()
-
+    post = sql.session.query(Post).options(*POST_DETAILS).filter_by(id=post_id).first()
     if post is None:
-        return render_template("error.html", error="Post not found"), 404
+        abort(404, "This post does not exist or was removed.")
 
-    return render_template("community-post.html", post=post)
+    return render_template(
+        "community-post.html", post=post, followings=followed_members()
+    )
 
 
 @app.route("/community/post", methods=["GET", "POST"])
 @require_login
 def community_post():
-    if request.method == "POST":
-        user_id = session.get("user_id")
-        content = request.form["content"]
-        image = request.files["image"]
+    if request.method == "GET":
+        return render_template("community-new.html", content="")
 
-        image_url = None
+    content = text_field("content", POST_LIMIT)
+    image = request.files.get("image")
+    if not content:
+        flash("Write something before you post.", "danger")
+        return render_template("community-new.html", content=content), 400
 
-        if image:
-            if storage.check_format(image, storage.media_extensions):
-                image_url = storage.upload_asset(image)
-            else:
-                flash("Not allowed")
-                return redirect(url_for("community_post"))
+    try:
+        image_url = storage.upload_image(image) if image else None
+    except storage.InvalidImage:
+        flash(storage.INVALID_IMAGE, "danger")
+        return render_template("community-new.html", content=content), 400
 
-        post = Post(
-            user_id=user_id,
-            content=content,
-            image_url=image_url,
-        )
+    sql.session.add(
+        Post(user_id=accounts.require_user().id, content=content, image_url=image_url)
+    )
+    if not commit("post_failed"):
+        flash("We could not publish your post. Please try again.", "danger")
+        return render_template("community-new.html", content=content), 500
 
-        sql.session.add(post)
-        sql.session.commit()
-
-        return redirect(url_for("community"))
-
-    return render_template("community-new.html")
+    flash("Your post was published.", "success")
+    return redirect(url_for("community"))
 
 
 @app.route("/community/posts/<post_id>", methods=["GET", "POST"])
 @require_login
 def community_edit(post_id):
-    post = (
-        sql.session.query(Post)
-        .filter_by(id=post_id, user_id=session["user_id"])
-        .first()
-    )
+    post = find_own_post(post_id)
+    if request.method == "GET":
+        return render_template("community-edit.html", post=post, content=post.content)
 
-    if post is None:
-        return render_template("error.html", error="Post not found"), 404
+    content = text_field("content", POST_LIMIT)
+    image = request.files.get("image")
+    if not content:
+        flash("Write something before you save.", "danger")
+        return redirect(url_for("community_edit", post_id=post_id))
 
-    if request.method == "POST":
-        content = request.form.get("content")
-        if content is None:
-            flash("Post content is required.", "danger")
-            return redirect(url_for("community_edit", post_id=post_id))
+    try:
+        image_url = storage.upload_image(image) if image else post.image_url
+    except storage.InvalidImage:
+        flash(storage.INVALID_IMAGE, "danger")
+        return render_template("community-edit.html", post=post, content=content), 400
 
-        post.content = content
-        image = request.files.get("image")
-
-        if image:
-            if storage.check_format(image, storage.media_extensions):
-                image_url = storage.upload_asset(image)
-                post.image_url = image_url
-            else:
-                flash("Not allowed")
-                return redirect(url_for("community_edit", post_id=post_id))
-
-        sql.session.commit()
-
-        return redirect(url_for("community"))
-
-    return render_template("community-edit.html", post=post)
+    post.content = content
+    post.image_url = image_url
+    if commit("post_update_failed", post_id=post_id):
+        flash("Your post was updated.", "success")
+    else:
+        flash("We could not save your post. Please try again.", "danger")
+    return redirect(url_for("community"))
 
 
 @app.route("/community/posts/<post_id>/delete", methods=["POST"])
 @require_login
 def community_delete(post_id):
-    post = (
-        sql.session.query(Post)
-        .filter_by(id=post_id, user_id=session["user_id"])
-        .first()
-    )
-
-    if post is None:
-        return render_template("error.html", error="Post not found"), 404
-
-    sql.session.delete(post)
-    sql.session.commit()
+    sql.session.delete(find_own_post(post_id))
+    if commit("post_deletion_failed", post_id=post_id):
+        flash("Your post was deleted.", "success")
+    else:
+        flash("We could not delete your post. Please try again.", "danger")
     return redirect(url_for("community"))
 
 
 @app.route("/community/posts/<user_id>/follow", methods=["POST"])
 @require_login
 def toggle_follow(user_id):
-    follower_id = session.get("user_id")
-    follow = (
-        sql.session.query(UserFollow)
-        .filter_by(user_id=user_id, follower_id=follower_id)
-        .first()
+    toggle_follow_status(user_id)
+    return redirect_back(url_for("community"))
+
+
+def toggle_reaction(model: type[PostLike] | type[PostSaved], post_id: str):
+    """Adds the signed-in user's like or save to a post, or removes it."""
+    post_id = find_post(post_id).id
+    user_id = accounts.require_user().id
+    reaction = (
+        sql.session.query(model).filter_by(post_id=post_id, user_id=user_id).first()
     )
 
-    if not follow:
-        follow = UserFollow(user_id=user_id, follower_id=follower_id)
-        sql.session.add(follow)
+    if reaction:
+        sql.session.delete(reaction)
     else:
-        sql.session.delete(follow)
+        sql.session.add(model(post_id=post_id, user_id=user_id))
+    if not commit("reaction_failed", post_id=post_id):
+        flash("We could not update this post. Please try again.", "danger")
 
-    sql.session.commit()
-
-    return utils.redirect_back(url_for("community"))
+    return redirect_back(url_for("community"))
 
 
 @app.route("/community/posts/<post_id>/like", methods=["POST"])
 @require_login
 def toggle_like(post_id):
-    user_id = session.get("user_id")
-    like = (
-        sql.session.query(PostLike).filter_by(post_id=post_id, user_id=user_id).first()
-    )
-
-    if not like:
-        like = PostLike(post_id=post_id, user_id=user_id)
-        sql.session.add(like)
-    else:
-        sql.session.delete(like)
-
-    sql.session.commit()
-
-    return utils.redirect_back(url_for("community"))
+    return toggle_reaction(PostLike, post_id)
 
 
-@app.route("/community/posts/<post_id>/save", methods=["GET", "POST"])
+@app.route("/community/posts/<post_id>/save", methods=["POST"])
 @require_login
 def toggle_save(post_id):
-    user_id = session.get("user_id")  # Get the current logged-in user's ID
-
-    # Check if the post is already saved by the user
-    save = (
-        sql.session.query(PostSaved).filter_by(post_id=post_id, user_id=user_id).first()
-    )
-
-    if not save:
-        # If the post is not already saved, add it to the PostSaved table
-        save = PostSaved(post_id=post_id, user_id=user_id)
-        sql.session.add(save)
-    else:
-        # If the post is already saved, remove it from the PostSaved table
-        sql.session.delete(save)
-
-    # Commit the changes to the database
-    sql.session.commit()
-
-    # Redirect back to the community page (or wherever you want)
-    return utils.redirect_back(url_for("community"))
+    return toggle_reaction(PostSaved, post_id)
 
 
 @app.route("/community/posts/<post_id>/share", methods=["POST"])
 @require_login
 def share_post(post_id):
-    post = sql.session.query(Post).filter_by(id=post_id).first()
-    user = utils.get_current_session()
-    receipient_id = request.form.get("recipientId")
+    post = find_post(post_id)
+    recipient_id = text_field("recipientId", 100)
 
-    if post is None:
-        return render_template("error.html", error="Post not found"), 404
+    if not recipient_id or sql.session.get(User, recipient_id) is None:
+        flash("Choose someone to share this post with.", "danger")
+        return redirect_back(url_for("community"))
 
-    if not receipient_id:
-        flash("A recipient is required.", "danger")
-        return utils.redirect_back(url_for("community"))
-
-    post.shares += 1
-
-    message = Message(
-        sender_id=user["id"],
-        receiver_id=receipient_id,
-        # The message needs a link that works outside the app.
-        message=f"Check out this post: {url_for('community_posted', post_id=post_id, _external=True)}",  # nosemgrep: python.flask.security.audit.flask-url-for-external-true.flask-url-for-external-true
+    post.shares = Post.shares + 1
+    sql.session.add(
+        Message(
+            sender_id=accounts.require_user().id,
+            receiver_id=recipient_id,
+            # The message needs a link that works outside the app.
+            message=f"Check out this post: {url_for('community_posted', post_id=post_id, _external=True)}",  # nosemgrep: python.flask.security.audit.flask-url-for-external-true.flask-url-for-external-true
+        )
     )
+    if commit("share_failed", post_id=post_id):
+        flash("Your post was shared.", "success")
+    else:
+        flash("We could not share this post. Please try again.", "danger")
 
-    sql.session.add(message)
-    sql.session.commit()
-
-    flash("Post shared successfully!", "success")
-
-    return utils.redirect_back(url_for("community"))
+    return redirect_back(url_for("community"))
 
 
 @app.route("/community/posts/<post_id>/comment", methods=["POST"])
 @require_login
 def post_comment(post_id):
-    user_id = session.get("user_id")
+    post_id = find_post(post_id).id
+    message = text_field("comment_text", COMMENT_LIMIT)
+    if not message:
+        flash("Write a comment before you post it.", "danger")
+        return redirect_back(url_for("community"))
 
-    message = request.form["comment_text"]
-    new_comment = PostComment(
-        message=message,
-        post_id=post_id,
-        user_id=user_id,
+    sql.session.add(
+        PostComment(
+            message=message, post_id=post_id, user_id=accounts.require_user().id
+        )
     )
+    if commit("comment_failed", post_id=post_id):
+        flash("Your comment was posted.", "success")
+    else:
+        flash("We could not post your comment. Please try again.", "danger")
 
-    sql.session.add(new_comment)
-    sql.session.commit()
-
-    return redirect(url_for("community"))
+    return redirect_back(url_for("community"))

@@ -1,32 +1,24 @@
-{% extends "base.html" %} {% block body %}
-<div class="d-flex justify-content-center align-items-center container h-100">
-  <form
-    class="card"
-    style="width: 400px"
-    method="post"
-    action="{{ url_for('tasks_verify', id=task.id) }}"
-    enctype="multipart/form-data"
-  >
-    <div class="card-body border-bottom">
-      <h4 class="m-0 text-center">Task Verification</h4>
-    </div>
-    <div class="card-body">
-      <div>
-        {% if result.answer %}
-        <div class="alert alert-success text-center" role="alert">
-          Congratulations! You have successfully completed the task. You have earned points!
-        </div>
-        {% else %}
-        <div class="alert alert-danger text-center" role="alert">
-          Oops! Unfortunately, we do not accept your proof of completion. Please try again next time!
-        </div>
+{% extends "base.html" %} {% block title %}{{ "Task Completed" if accepted else "Task Not Accepted" }}{% endblock %} {%
+block body %}
+<div class="d-flex justify-content-center container my-4">
+  <div class="card w-100" style="max-width: 480px">
+    <div class="card-body vstack gap-3">
+      <h1 class="card-title h4 m-0 text-center">{{ "Task Completed" if accepted else "Task Not Accepted" }}</h1>
+      {% if accepted %}
+      <div class="alert alert-success m-0 text-center" role="status">
+        You earned {{ task.points }} points for {{ task.name }}.
+      </div>
+      {% else %}
+      <div class="alert alert-danger m-0 text-center" role="status">Your photo does not meet the task's criteria.</div>
+      {% endif %}
+      <p class="m-0 text-break">{{ reasoning }}</p>
+      <div class="d-flex justify-content-end gap-2">
+        {% if not accepted %}
+        <a class="btn btn-primary" href="{{ url_for('tasks_verify', id=task.id) }}">Try Again</a>
         {% endif %}
-        <p>{{ result.reasoning }}</p>
-      </div>
-      <div class="d-flex justify-content-end mt-4 gap-2">
-        <a class="btn btn-primary" type="submit" href="{{ url_for('tasks') }}">Back</a>
+        <a class="btn btn-secondary" href="{{ url_for('tasks') }}">Back to Tasks</a>
       </div>
     </div>
-  </form>
+  </div>
 </div>
 {% endblock %}

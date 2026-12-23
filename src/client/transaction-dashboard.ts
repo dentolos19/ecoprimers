@@ -1,3 +1,5 @@
+import { styleCharts } from "./utils";
+
 type TransactionData = {
   transaction_types: string[];
   amounts: number[];
@@ -15,6 +17,8 @@ if (!chartData || !typesChart || !distributionChart || !dailyChart)
 const data: TransactionData = JSON.parse(chartData.textContent || "{}");
 const colors: Record<string, string> = { earned: "#28a745", redemption: "#dc3545" };
 const colorFor = (type: string) => colors[type] ?? "#6c757d";
+
+styleCharts();
 
 new Chart(typesChart, {
   type: "bar",

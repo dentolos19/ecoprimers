@@ -1,65 +1,33 @@
-{% extends "admin/base.html" %} {% block abody %}
+{% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header, row_actions %} {% block
+title %}Users{% endblock %} {% block abody %}
 <div class="container-fluid py-3">
   <div class="card">
-    <!-- Header -->
-    <div class="card-body bg-body-tertiary d-flex justify-content-between align-items-center">
-      <div>
-        <h4 class="card-title m-0">
-          <span>Users</span>
-          <span class="badge text-bg-secondary">{{ len(users) }}</span>
-        </h4>
-      </div>
-      <div class="d-flex gap-2">
-        <form method="get" action="{{ url_for('admin_users') }}">
-          <div class="input-group">
-            <input class="form-control" name="search" type="search" placeholder="Search" value="{{ search }}" />
-            <button class="btn btn-primary" type="submit">
-              <i class="fa-solid fa-search"></i>
-            </button>
-          </div>
-        </form>
-        <a class="btn btn-primary" href="{{ url_for('admin_users_new') }}">New User</a>
-      </div>
-    </div>
-
-    <!-- Content -->
+    {{ list_header("Users", len(users), url_for("admin_users"), search, url_for("admin_users_new"), "New User") }}
     <div class="list-group list-group-flush">
-      {% if users %} {% for user in users %}
-      <div class="list-group-item">
-        <div class="d-flex justify-content-between align-items-center py-2">
-          <div>
-            <h5>{{ user.name }}</h5>
-            <p class="text-body-secondary m-0">
-              <span>
-                <i class="fa-solid fa-envelope fa-sm"></i>
-                {{ user.email }}
-              </span>
-              <span class="mx-1">&bullet;</span>
-              <span>
-                <i class="fa-solid fa-gamepad fa-sm"></i>
-                {{ user.points }}
-              </span>
-              <span class="mx-1">&bullet;</span>
-              <span
-                class="badge {% if user.role.value == 'admin' %}text-bg-warning{% else %}text-bg-secondary{% endif %}"
-              >
-                {{ user.role.value | capitalize }}
-              </span>
-            </p>
-          </div>
-          <div class="btn-group">
-            <a class="btn btn-primary" href="{{ url_for('admin_users_manage', id=user.id) }}">Manage</a>
-            <a class="btn btn-danger" href="{{ url_for('admin_users_delete', id=user.id) }}">Delete</a>
-          </div>
+      {% for user in users %}
+      <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <div>
+          <h2 class="h5 text-break">{{ user.name }}</h2>
+          <p class="text-body-secondary m-0">
+            <span>
+              <i class="fa-solid fa-envelope fa-sm" aria-hidden="true"></i>
+              {{ user.email }}
+            </span>
+            <span class="mx-1">&bullet;</span>
+            <span>
+              <i class="fa-solid fa-gamepad fa-sm" aria-hidden="true"></i>
+              {{ user.points }} pts
+            </span>
+            <span class="mx-1">&bullet;</span>
+            <span class="badge {{ 'text-bg-warning' if user.role.value == 'admin' else 'text-bg-secondary' }}"
+              >{{ user.role.value | capitalize }}</span
+            >
+          </p>
         </div>
+        {{ row_actions(user.name, url_for("admin_users_manage", id=user.id), url_for("admin_users_delete",
+        id=user.id)) }}
       </div>
-      {% endfor %} {% else %}
-      <div class="list-group-item">
-        <div class="d-flex justify-content-center align-items-center py-2">
-          <p class="text-body-secondary m-0">No users found</p>
-        </div>
-      </div>
-      {% endif %}
+      {% else %} {{ empty("No users match your search." if search else "No users yet.") }} {% endfor %}
     </div>
   </div>
 </div>

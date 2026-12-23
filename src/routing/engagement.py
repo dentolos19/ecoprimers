@@ -1,182 +1,154 @@
 import io
-import os
+from collections import defaultdict
+from datetime import UTC, datetime
 
 import requests
-from flask import flash, redirect, render_template, request, send_file, session, url_for
-from newsapi.newsapi_exception import NewsAPIException
-from PIL import UnidentifiedImageError
-from requests.exceptions import RequestException
-from sqlalchemy import and_, select
-from sqlalchemy.exc import SQLAlchemyError
+from flask import (
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+from sqlalchemy import and_, exists, select
 
-from lib import ai, env, storage
-from lib.database import guard, sql
+from lib import accounts, ai, env, limits, storage
+from lib.database import commit, guard, sql
 from lib.enums import TransactionType
-from lib.models import Product, Task, Transaction, User
+from lib.log import log_error
+from lib.models import Product, Task, TaskStatus, Transaction, User
 from lib.prompts import load
 from main import app
-from utils import is_web_url, require_login
+from utils import require_login
 
 # Cloudflare's documented always-pass Turnstile secret, which every stage except production uses.
 test_secret_key = "1x0000000000000000000000000000000AA"
+ALREADY_REWARDED = "You already earned points for this task today. Come back tomorrow."
 
 
-def is_valid_image(file):
-    from PIL import Image
+def rewarded_today(user_id: str, task_id: str):
+    """Matches the row that says a user earned this task's points since midnight UTC."""
+    midnight = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    return and_(
+        TaskStatus.user_id == user_id,
+        TaskStatus.task_id == task_id,
+        TaskStatus.completed,
+        TaskStatus.updated_at >= midnight,
+    )
 
-    try:
-        img = Image.open(io.BytesIO(file.read()), formats=["PNG", "JPEG", "GIF"])
-        img.verify()  # Verify it's an image
-        file.seek(0)  # Reset file pointer after reading
-        return True
-    except (OSError, ValueError, UnidentifiedImageError):
-        return False
+
+def reward_task(user: User, task: Task) -> bool:
+    """Gives a user a task's points, at most once a day."""
+    user_id, task_id = user.id, task.id
+    status = (
+        sql.session.query(TaskStatus)
+        .filter_by(user_id=user_id, task_id=task_id)
+        .first()
+    )
+    # Two verifications can finish together, so the commit checks the day's limit again.
+    guard(sql.session, ~exists().where(rewarded_today(user_id, task_id)))
+    if status is None:
+        status = TaskStatus(user_id=user_id, task_id=task_id, attempts=0)
+        sql.session.add(status)
+    status.completed = True
+    status.attempts += 1
+    # Increments in SQL, so a concurrent change to the balance is kept.
+    user.points = User.points + task.points
+    sql.session.add(
+        Transaction(
+            user_id=user_id,
+            type=TransactionType.EARNED,
+            amount=task.points,
+            description=f"Points rewarded for verifying task: {task.name}.",
+        )
+    )
+    return commit("task_reward_failed", user_id=user_id, task_id=task_id)
 
 
 @app.route("/engagement/tasks")
 @require_login
 def tasks():
-    user_id = session.get("user_id")
-    user = sql.session.query(User).filter_by(id=user_id).first()
-    tasks = sql.session.query(Task).all()
-
-    return render_template("tasks.html", user=user, tasks=tasks)
+    return render_template(
+        "tasks.html",
+        user=accounts.require_user(),
+        tasks=sql.session.query(Task).order_by(Task.name).all(),
+    )
 
 
 @app.route("/engagement/tasks/<id>", methods=["GET", "POST"])
 @require_login
 def tasks_verify(id):
-    task = sql.session.query(Task).filter_by(id=id).first()
-    user_id = session.get("user_id")
-
+    task = sql.session.get(Task, id)
     if task is None:
-        return render_template("error.html", error="Task not found"), 404
+        abort(404, "This task does not exist or was removed.")
+    user = accounts.require_user()
 
-    if request.method == "POST":
-        # Collect data from the form
-        image = request.files.get("image")
+    if request.method == "GET":
+        return render_template("tasks-verify.html", task=task)
 
-        # Validate image file
-        if not image:
-            flash("No image provided.", "danger")
-            return redirect(request.path)
+    file = request.files.get("image")
+    if not file:
+        flash("Choose an image first.", "danger")
+        return redirect(request.path)
+    try:
+        image, content_type = storage.read_image(file)
+    except storage.InvalidImage:
+        flash(storage.INVALID_IMAGE, "danger")
+        return redirect(request.path)
 
-        if not storage.check_format(image, storage.image_extensions):
-            flash(
-                "Invalid file type! Only images (PNG, JPG, JPEG, GIF) are allowed.",
-                "danger",
-            )
-            return redirect(request.path)
+    if sql.session.query(TaskStatus.id).filter(rewarded_today(user.id, id)).first():
+        flash(ALREADY_REWARDED, "info")
+        return redirect(url_for("tasks"))
+    if not limits.check_ai(user.id):
+        flash("Too many attempts. Wait a minute and try again.", "danger")
+        return redirect(request.path)
 
-        if not is_valid_image(image):
-            flash("Invalid image file! Please upload a valid image.", "danger")
-            return redirect(request.path)
-
-        # Get prompt
-        prompt = load("verify").format(criteria=task.criteria)
-
-        # Perform verification
+    try:
         result = ai.analyze_image(
-            prompt,
-            image.read(),
-            image.mimetype or "application/octet-stream",
-            return_json=True,
+            load("verify").format(criteria=task.criteria), image, content_type
         )
+    except ai.AIUnavailable:
+        flash("We could not check your image. Please try again.", "danger")
+        return redirect(request.path)
 
-        if result["answer"]:
-            task_points = task.points
-            task_name = task.name
+    # Only a JSON `true` earns points; a string such as "false" is also truthy.
+    accepted = result.get("answer") is True
+    if accepted and not reward_task(user, task):
+        flash("We could not add your points. Please try again.", "danger")
+        return redirect(request.path)
 
-            try:
-                user = sql.session.query(User).filter_by(id=user_id).first()
-                if user is None:
-                    flash("User not found!", "danger")
-                    return redirect(url_for("tasks_verify", id=id))
-                # Increments in SQL, so a concurrent change to the balance is kept.
-                user.points = User.points + task_points
-                sql.session.add(
-                    Transaction(
-                        user_id=user_id,
-                        type=TransactionType.EARNED,
-                        amount=task_points,
-                        description=f"Points rewarded for verifying task: {task_name}.",
-                    )
-                )
-                sql.session.commit()
-                flash(
-                    f"Congratulations! You've earned {task_points} points for {task_name}.",
-                    "success",
-                )
-
-            except SQLAlchemyError as e:
-                sql.session.rollback()
-                flash(f"An error occurred while processing points: {e!s}", "danger")
-
-        return render_template("tasks-verify-status.html", task=task, result=result)
-
-    return render_template("tasks-verify.html", task=task)
+    reasoning = result.get("reasoning")
+    return render_template(
+        "tasks-verify-status.html",
+        task=task,
+        accepted=accepted,
+        reasoning=reasoning if isinstance(reasoning, str) else "",
+    )
 
 
 @app.route("/engagement/rewards")
 @require_login
 def rewards():
-    user_id = session.get("user_id")
-    user = sql.session.query(User).filter_by(id=user_id).first()
-    products = sql.session.query(Product).all()
-    return render_template("rewards.html", user=user, products=products)
+    return render_template(
+        "rewards.html",
+        user=accounts.require_user(),
+        products=sql.session.query(Product).order_by(Product.points).all(),
+    )
 
 
 @app.route("/engagement/points")
 @require_login
 def points():
-    user_id = session.get("user_id")
-    user = sql.session.query(User).filter_by(id=user_id).first()
-    return render_template("points.html", user=user)
-
-
-"""
-@app.route("/engagement/points/add", methods=["POST"])
-@require_login
-def add_points():
-    user_id = session.get("user_id")
-    task_points = request.form.get("task_points", type=int)  # Get task points from the form
-    task_name = request.form.get("task_name")  # Get task name from the form
-
-    if not task_points or not task_name:
-        flash("Invalid task details provided.", "danger")
-        return redirect(url_for("rewards"))
-
-    user = sql.session.query(User).filter_by(id=user_id).first()
-
-    if user:
-        try:
-            user.points += task_points
-
-            # Log the transaction
-            new_transaction = Transaction(
-                user_id=user_id,
-                type=TransactionType.EARNED,
-                amount=task_points,
-                description=f"Points rewarded to user by completing task {task_name}.",
-            )
-            sql.session.add(new_transaction)
-            sql.session.commit()
-
-            flash(f"Congratulations! You've earned {task_points} points for {task_name}.", "success")
-        except SQLAlchemyError as e:
-            sql.session.rollback()
-            flash(f"An error occurred while processing points: {str(e)}", "danger")
-    else:
-        flash("User not found!", "danger")
-
+    # An unfinished page that nothing linked to; rewards show the same balance.
     return redirect(url_for("rewards"))
-"""
 
 
 @app.route("/engagement/redeem/<product_id>", methods=["POST"])
 @require_login
 def redeem_reward(product_id):
-    user_id = session.get("user_id")
+    user_id = accounts.require_user().id
     turnstile_response = request.form.get("cf-turnstile-response")
     if not turnstile_response:
         flash("Complete the security check before redeeming a reward.", "danger")
@@ -199,7 +171,8 @@ def redeem_reward(product_id):
             timeout=10,
         )
         result = response.json()
-    except (requests.RequestException, ValueError):
+    except (requests.RequestException, ValueError) as error:
+        log_error("turnstile_unavailable", error)
         flash("The security check is unavailable. Please try again.", "danger")
         return redirect(url_for("rewards"))
 
@@ -212,55 +185,49 @@ def redeem_reward(product_id):
         or (not testing and result.get("action") != "redeem-reward")
         or (not testing and (not hostname or result.get("hostname") != hostname))
     ):
-        flash("Turnstile verification failed. Please try again.", "danger")
+        flash("The security check failed. Please try again.", "danger")
         return redirect(url_for("rewards"))
 
-    try:
-        user = sql.session.query(User).filter_by(id=user_id).first()
-        product = sql.session.query(Product).filter_by(id=product_id).first()
+    user = accounts.require_user()
+    product = sql.session.get(Product, product_id)
 
-        if not product:
-            flash("Reward not found!", "danger")
-        elif product.stock <= 0:
-            flash("Reward is out of stock!", "danger")
-        elif product.points < 0:
-            flash("Invalid reward details.", "danger")
-        elif not user or user.points < product.points:
-            flash("You do not have enough points to claim this reward!", "danger")
+    if product is None:
+        flash("This reward does not exist or was removed.", "danger")
+    elif product.stock <= 0:
+        flash("This reward is out of stock.", "danger")
+    elif product.points < 0:
+        flash("This reward is not available.", "danger")
+    elif user.points < product.points:
+        flash("You do not have enough points for this reward.", "danger")
+    else:
+        name, price = product.name, product.points
+        # D1 has no row locks, so the commit first checks that the stock, price, and balance still allow the
+        # redemption, and applies nothing otherwise.
+        guard(
+            sql.session,
+            and_(
+                select(Product.stock).where(Product.id == product_id).scalar_subquery()
+                > 0,
+                select(Product.points).where(Product.id == product_id).scalar_subquery()
+                == price,
+                select(User.points).where(User.id == user_id).scalar_subquery()
+                >= price,
+            ),
+        )
+        product.stock = Product.stock - 1
+        user.points = User.points - price
+        sql.session.add(
+            Transaction(
+                user_id=user_id,
+                type=TransactionType.REDEMPTION,
+                amount=price,
+                description=f"Points deducted by redeeming reward {name}.",
+            )
+        )
+        if commit("redemption_failed", user_id=user_id, product_id=product_id):
+            flash(f"You redeemed {name}.", "success")
         else:
-            name, price = product.name, product.points
-            # D1 has no row locks, so the commit first checks that the stock, price, and balance still allow the
-            # redemption, and applies nothing otherwise.
-            guard(
-                sql.session,
-                and_(
-                    select(Product.stock)
-                    .where(Product.id == product_id)
-                    .scalar_subquery()
-                    > 0,
-                    select(Product.points)
-                    .where(Product.id == product_id)
-                    .scalar_subquery()
-                    == price,
-                    select(User.points).where(User.id == user_id).scalar_subquery()
-                    >= price,
-                ),
-            )
-            product.stock = Product.stock - 1
-            user.points = User.points - price
-            sql.session.add(
-                Transaction(
-                    user_id=user_id,
-                    type=TransactionType.REDEMPTION,
-                    amount=price,
-                    description=f"Points deducted by redeeming reward {name}.",
-                )
-            )
-            sql.session.commit()
-            flash(f"Reward '{name}' claimed successfully!", "success")
-    except SQLAlchemyError as e:
-        sql.session.rollback()
-        flash(f"An error occurred: {e!s}", "danger")
+            flash("We could not redeem this reward. Please try again.", "danger")
 
     return redirect(url_for("rewards"))
 
@@ -268,9 +235,7 @@ def redeem_reward(product_id):
 @app.route("/engagement/transactions")
 @require_login
 def transactions():
-    user_id = session.get("user_id")
-
-    # Fetch all transactions for the user
+    user_id = accounts.require_user().id
     user_transactions = (
         sql.session.query(Transaction)
         .filter_by(user_id=user_id)
@@ -281,15 +246,12 @@ def transactions():
     return render_template("transactions.html", transactions=user_transactions)
 
 
-# excel file as database
 @app.route("/transactions/export")
 @require_login
 def export_transactions():
     import xlsxwriter
 
-    user_id = session.get("user_id")
-
-    # Fetch user transactions
+    user_id = accounts.require_user().id
     user_transactions = (
         sql.session.query(Transaction)
         .filter_by(user_id=user_id)
@@ -298,7 +260,8 @@ def export_transactions():
     )
 
     if not user_transactions:
-        return "No transactions found.", 404
+        flash("You have no transactions to download yet.", "info")
+        return redirect(url_for("transactions"))
 
     # Convert transactions to a list of dictionaries
     transactions_data = [
@@ -306,7 +269,7 @@ def export_transactions():
             "Date": transaction.created_at.strftime("%d/%m/%Y"),
             "Description": transaction.description,
             "Points": transaction.amount,
-            "Type": transaction.type.value,  # Assuming transaction.type is an Enum
+            "Type": transaction.type.value,
         }
         for transaction in user_transactions
     ]
@@ -342,12 +305,7 @@ def export_transactions():
 @app.route("/transactions/dashboard")
 @require_login
 def dashboard():
-    from collections import defaultdict
-
-    user_id = session.get("user_id")
-
-    # api call for weather app
-    # Fetch user transactions
+    user_id = accounts.require_user().id
     transactions = (
         sql.session.query(Transaction)
         .filter_by(user_id=user_id)
@@ -356,7 +314,8 @@ def dashboard():
     )
 
     if not transactions:
-        return "No data available for visualization.", 404
+        flash("You have no transactions to chart yet.", "info")
+        return redirect(url_for("transactions"))
 
     amounts = [transaction.amount for transaction in transactions]
     dates = [
@@ -407,35 +366,3 @@ def dashboard():
         net_transactions=net_transactions,
         stats=stats,
     )
-
-
-# entire news section page
-@app.route("/news")
-def news():
-    from newsapi import NewsApiClient
-
-    newsapi = NewsApiClient(api_key=os.environ.get("NEWS_API_KEY"))
-
-    try:
-        environmental_news = newsapi.get_everything(
-            q="(climate change OR global warming OR environmental OR sustainability OR "
-            "renewable energy OR pollution OR biodiversity OR conservation OR "
-            "carbon emissions OR green energy) "
-            "-pope -sex -hospital -death -violence -war -sport -game",
-            language="en",
-            sort_by="publishedAt",
-            page_size=12,  # 12 articles for news page
-            domains="reuters.com,theguardian.com,bbc.com,nationalgeographic.com,"
-            "scientificamerican.com,nature.com,sciencedaily.com,"
-            "theconversation.com,sciencenews.org",
-        )
-        articles = [
-            item
-            for item in environmental_news["articles"]
-            if is_web_url(item.get("url"))
-        ]
-    except (NewsAPIException, RequestException, KeyError) as e:
-        print(f"Error fetching news: {e}")
-        articles = []
-
-    return render_template("news.html", articles=articles)

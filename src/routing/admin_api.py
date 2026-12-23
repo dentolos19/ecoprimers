@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import func
 
-from lib import ai
+from lib import accounts, ai, limits
 from lib.database import sql
 from lib.models import Event, EventAttendee, Post, Product, Transaction, User
 from lib.prompts import load
@@ -22,53 +23,47 @@ def complete_months(
     return result
 
 
-@app.route("/api/analysis")
-@require_admin
-def api_analysis():
-    def get_monthly_data(model, data_limit):
-        month_expr = func.to_char(model.created_at, "YYYY-MM")
-        monthly_data = (
-            sql.session.query(month_expr.label("month"), func.count(model.id))
-            .filter(model.created_at >= data_limit)
-            .group_by("month")
-            .order_by("month")
-            .all()
-        )
-
-        return complete_months(dict(monthly_data), now)
-
-    total_users = sql.session.query(func.count(User.id)).scalar()
-    total_events = sql.session.query(func.count(Event.id)).scalar()
-    total_posts = sql.session.query(func.count(Post.id)).scalar()
-    total_products = sql.session.query(func.count(Product.id)).scalar()
-
-    now = datetime.now(UTC)
+def monthly_counts(model: Any, now: datetime) -> list[dict[str, str | int]]:
+    """Counts the rows created in each of the last six months."""
     year, month = divmod(now.year * 12 + now.month - 1 - 5, 12)
-    data_limit = datetime(year, month + 1, 1, tzinfo=UTC)
-    monthly_users = get_monthly_data(User, data_limit)
-    monthly_signups = get_monthly_data(EventAttendee, data_limit)
-    monthly_transactions = get_monthly_data(Transaction, data_limit)
+    # Timestamps are ISO 8601 text, so the first seven characters are the year and month.
+    label = func.substr(model.created_at, 1, 7)
+    rows = (
+        sql.session.query(label, func.count(model.id))
+        .filter(model.created_at >= datetime(year, month + 1, 1, tzinfo=UTC))
+        .group_by(label)
+        .all()
+    )
+    return complete_months({month: count for month, count in rows}, now)
 
+
+def analyze() -> dict[str, Any]:
+    now = datetime.now(UTC)
     return {
-        "totalUsers": total_users,
-        "totalEvents": total_events,
-        "totalPosts": total_posts,
-        "totalProducts": total_products,
-        "monthlyUsers": monthly_users,
-        "monthlySignups": monthly_signups,
-        "monthlyTransactions": monthly_transactions,
+        "totalUsers": sql.session.query(func.count(User.id)).scalar(),
+        "totalEvents": sql.session.query(func.count(Event.id)).scalar(),
+        "totalPosts": sql.session.query(func.count(Post.id)).scalar(),
+        "totalProducts": sql.session.query(func.count(Product.id)).scalar(),
+        "monthlyUsers": monthly_counts(User, now),
+        "monthlySignups": monthly_counts(EventAttendee, now),
+        "monthlyTransactions": monthly_counts(Transaction, now),
     }
 
 
-@app.route("/api/analysis/recommendations")
+@app.route("/api/analysis")
+@require_admin
+def api_analysis():
+    return analyze()
+
+
+@app.route("/api/analysis/recommendations", methods=["POST"])
 @require_admin
 def api_analysis_recommend():
-    data = api_analysis()
+    if not limits.check_ai(accounts.require_user().id):
+        return {"error": "Too many requests. Wait a minute and try again."}, 429
 
-    # Get prompt
-    prompt = load("generate-recommendations").format(content=data)
-
-    # Generate response
-    response = ai.generate_text(prompt)
-
-    return {"response": response}
+    prompt = load("generate-recommendations").format(content=analyze())
+    try:
+        return {"response": ai.generate_text(prompt)}
+    except ai.AIUnavailable:
+        return {"error": "Recommendations are unavailable. Please try again."}, 503

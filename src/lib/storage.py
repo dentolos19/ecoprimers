@@ -1,43 +1,65 @@
-"""Uploaded assets in the Worker's R2 bucket."""
+"""Uploaded images in the Worker's R2 bucket."""
 
+import io
 import uuid
-from collections.abc import Collection
 
 from flask import Flask, Response, abort
+from PIL import Image, UnidentifiedImageError
 from werkzeug.datastructures import FileStorage
-from werkzeug.utils import secure_filename
 
 from lib import env
 
-image_extensions = {"png", "jpg", "jpeg", "gif"}
-video_extensions = {"mp4"}
-media_extensions = image_extensions.union(video_extensions)
-cache_control = "public, max-age=31536000, immutable"
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+# Pillow's format names. `MPO` is a JPEG with a second frame, which many phones take.
+IMAGE_TYPES = {
+    "PNG": "image/png",
+    "JPEG": "image/jpeg",
+    "MPO": "image/jpeg",
+    "GIF": "image/gif",
+}
+# Types stored before uploads were limited to images keep displaying; anything else is only downloaded.
+DISPLAYED_TYPES = {*IMAGE_TYPES.values(), "image/jpg", "image/webp", "video/mp4"}
+CACHE_CONTROL = "public, max-age=31536000, immutable"
+INVALID_IMAGE = "Choose a PNG, JPEG, or GIF image under 8 MB."
+
+
+class InvalidImage(ValueError):
+    pass
 
 
 def init(app: Flask) -> None:
     app.add_url_rule("/assets/<asset_id>", "asset", get_asset)
 
 
-def check_format(file: FileStorage, allowed_extensions: Collection[str]) -> bool:
-    filename = file.filename or ""
-    return "." in filename and filename.rsplit(".", 1)[1].lower() in allowed_extensions
+def read_image(file: FileStorage) -> tuple[bytes, str]:
+    """Returns an upload's bytes and the type of image they hold. The browser's name and type are not trusted."""
+    data = file.stream.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise InvalidImage
+    try:
+        with Image.open(io.BytesIO(data), formats=["PNG", "JPEG", "GIF"]) as image:
+            content_type = IMAGE_TYPES[image.format or ""]
+            image.verify()
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        SyntaxError,
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise InvalidImage from error
+    return data, content_type
 
 
-def upload_asset(file: FileStorage) -> str:
+def upload_image(file: FileStorage) -> str:
+    """Stores an uploaded image and returns the path it is served from."""
     from pyodide.ffi import run_sync
 
-    name = secure_filename(file.filename or "") or "upload"
+    data, content_type = read_image(file)
     asset_id = str(uuid.uuid4())
-    file.stream.seek(0)
-    data = file.stream.read()
     options = {
-        "httpMetadata": {
-            "cacheControl": cache_control,
-            "contentDisposition": f'inline; filename="{name}"',
-            "contentType": file.mimetype or "application/octet-stream",
-        },
-        "customMetadata": {"name": name},
+        "httpMetadata": {"cacheControl": CACHE_CONTROL, "contentType": content_type}
     }
     # The Workers SDK converts the bytes and options to JavaScript.
     run_sync(env.binding("BUCKET").put(asset_id, data, options))
@@ -51,13 +73,16 @@ def get_asset(asset_id: str):
     if stored is None:
         abort(404)
 
-    metadata = stored.httpMetadata or {}
+    content_type = (stored.httpMetadata or {}).get("contentType")
+    displayed = content_type in DISPLAYED_TYPES
     body = run_sync(stored.arrayBuffer())
     return Response(
         body.to_bytes() if hasattr(body, "to_bytes") else bytes(body),
-        content_type=metadata.get("contentType") or "application/octet-stream",
+        content_type=content_type if displayed else "application/octet-stream",
         headers={
-            "Cache-Control": metadata.get("cacheControl") or cache_control,
-            "Content-Disposition": metadata.get("contentDisposition") or "inline",
+            "Cache-Control": CACHE_CONTROL,
+            "Content-Disposition": "inline" if displayed else "attachment",
+            # Uploads come from users, so nothing in one may run on this site.
+            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; sandbox",
         },
     )
