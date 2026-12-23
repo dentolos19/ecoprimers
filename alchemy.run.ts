@@ -91,8 +91,9 @@ export const App = Effect.gen(function* () {
     // reaches Flask.
     assets: { directory: "./public" },
     // Edge hits skip the Worker. Only `/assets/<id>` sends a public `Cache-Control`, and its content never changes; every
-    // other response says `no-store`, because the cache keeps a response without the header for two hours.
-    cache: { enabled: true, crossVersionCache: true },
+    // other response says `no-store`, because the cache keeps a response without the header for two hours. Versions do not
+    // share entries, so a deployed fix takes effect at once: a zone purge cannot clear this cache.
+    cache: { enabled: true, crossVersionCache: false },
     // Production is served only on its custom domain; other stages use their workers.dev URL.
     domain: production ? domain : undefined,
     workersDev: !production,

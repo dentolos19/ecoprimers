@@ -29,7 +29,7 @@ Use `just install` to install Bun and Python dependencies. `just check` uses Bun
 
 Files in `public/` are served by the Workers asset layer before the Worker starts, so CSS, scripts, images, and `icon.png` never boot Python. Templates reach them through `static()` in [`routes.py`](../../src/routes.py), which maps `static('css/base.css')` to `/static/css/base.css` and `static('icon.png')` to `/icon.png`. Flask has no static route, so a missing file is a 404 page from Flask.
 
-Workers Cache is on with `crossVersionCache`, so a response with a public `Cache-Control` is served from the edge without starting the Worker. Only `/assets/<id>` sends one: each upload gets a new UUID that is never overwritten, so its content never changes and it is cached for a year. Every other response says `no-store`, which [`lib/http.py`](../../src/lib/http.py) adds, because Workers Cache keeps a response without the header for two hours, even a signed-in page. Do not send a public `Cache-Control` from another route without checking that it is safe to share between users. `alchemy dev` does not emulate the cache.
+Workers Cache is on and starts empty with each deployment, so a response with a public `Cache-Control` is served from the edge without starting the Worker. Only `/assets/<id>` sends one: each upload gets a new UUID that is never overwritten, so its content never changes and it is cached for a year. Every other response says `no-store`, which [`lib/http.py`](../../src/lib/http.py) adds, because Workers Cache keeps a response without the header for two hours, even a signed-in page. Do not send a public `Cache-Control` from another route without checking that it is safe to share between users. `alchemy dev` does not emulate the cache.
 
 ## Rate Limits
 
