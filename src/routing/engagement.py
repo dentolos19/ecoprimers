@@ -3,6 +3,7 @@ import io
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta, timezone
+from itertools import groupby
 
 import requests
 from flask import (
@@ -166,12 +167,21 @@ def tasks_verify(id):
         return redirect(request.path)
 
     reasoning = result.get("reasoning")
+    points = accounts.require_user().points
+    rewarded = tasks_rewarded_today(user.id)
     return render_template(
         "tasks-verify-status.html",
         task=task,
         accepted=accepted,
         reasoning=reasoning if isinstance(reasoning, str) else "",
-        points=accounts.require_user().points,
+        points=points,
+        goal=next_reward(points),
+        rewarded=rewarded,
+        others=[
+            other
+            for other in sql.session.query(Task).order_by(Task.name)
+            if other.id != task.id and other.id not in rewarded
+        ][:3],
     )
 
 
@@ -294,8 +304,14 @@ def transactions():
 
     return render_template(
         "transactions.html",
+        # Newest first, so each month's transactions already stand together.
+        months=[
+            (month, list(items))
+            for month, items in groupby(
+                user_transactions, lambda item: f"{item.created_at:%B %Y}"
+            )
+        ],
         transactions=user_transactions,
-        user=accounts.require_user(),
     )
 
 

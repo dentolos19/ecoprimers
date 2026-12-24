@@ -7,6 +7,12 @@ from flask import Flask
 
 from utils import parse_date
 
+# How `routing/engagement.py` starts the description of each kind of transaction.
+ACTIVITIES = {
+    "Points deducted by redeeming reward ": "Reward redeemed",
+    "Points rewarded for verifying task: ": "Task completed",
+}
+
 
 def as_date(value: str | date | None) -> date | None:
     return parse_date(value) if isinstance(value, str) else value
@@ -53,8 +59,19 @@ def plain_text(value: str) -> str:
     return " ".join(text.split())
 
 
+def activity(description: str | None) -> tuple[str, str]:
+    """Splits a transaction's stored sentence into what it was for and what happened, such as `Lights Out` and
+    `Task completed`. Other text is returned whole, with nothing beside it."""
+    text = description or ""
+    for start, label in ACTIVITIES.items():
+        if text.startswith(start) and text.endswith("."):
+            return text.removeprefix(start).removesuffix(".").strip(), label
+    return text or "No description", ""
+
+
 def init(app: Flask) -> None:
     for name, function in {
+        "activity": activity,
         "as_date": as_date,
         "full_date": full_date,
         "initials": initials,

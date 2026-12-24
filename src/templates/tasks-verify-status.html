@@ -1,4 +1,4 @@
-{% extends "base.html" %} {% from "components/ui.html" import balance, photo %} {% block title %}{{ "Task Completed" if
+{% extends "base.html" %} {% from "components/ui.html" import balance %} {% block title %}{{ "Task Completed" if
 accepted else "Task Not Accepted" }}{% endblock %} {% block body %}
 <div class="page page-narrow">
   <div class="form-card">
@@ -8,8 +8,7 @@ accepted else "Task Not Accepted" }}{% endblock %} {% block body %}
       {% endif %}
       <h1>{{ "Task Completed" if accepted else "Task Not Accepted" }}</h1>
       <p class="mt-2 mb-0">
-        {% if accepted %} You earned {{ task.points | number }} points for {{ task.name }} and now have {{ points | number
-        }}. {% else %} Your photo does not meet the criteria for {{ task.name }}, so no points were added. {% endif %}
+        {% if accepted %} You earned {{ task.points | number }} points for {{ task.name }}. {% else %} Your photo does not meet the criteria for {{ task.name }}, so no points were added. {% endif %}
       </p>
     </div>
     {% if reasoning %}
@@ -32,5 +31,18 @@ accepted else "Task Not Accepted" }}{% endblock %} {% block body %}
       {% endif %}
     </div>
   </div>
+
+  {% if accepted %}
+  <!-- What the points lead to -->
+  <div class="mt-4">{{ balance(points, goal) }}</div>
+  {% endif %} {% if others %}
+  <!-- Tasks still open today -->
+  <section class="mt-5">
+    <div class="section-header"><h2>{{ "Do Another Today" if accepted else "Try Another Task" }}</h2></div>
+    <div class="rows">{% for task in others %}{% include "components/task-row.html" %}{% endfor %}</div>
+  </section>
+  {% elif accepted %}
+  <p class="mt-4 text-center">That was the last task for today. They all open again tomorrow.</p>
+  {% endif %}
 </div>
 {% endblock %}

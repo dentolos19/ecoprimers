@@ -1,14 +1,16 @@
 {% extends "admin/base.html" %} {% from "components/admin.html" import empty, list_header %} {% block title
 %}Transactions{% endblock %} {% block abody %} {{ list_header("Transactions", transactions | length) }}
 <div class="rows">
-  {% for transaction in transactions %} {% set earned = transaction.type.value == "earned" %}
+  {% for transaction in transactions %} {% set earned = transaction.type.value == "earned" %} {% set title, kind =
+  transaction.description | activity %}
   <div class="row-item">
     <div class="row-text">
       <h2>
-        <a class="stretched-link" href="{{ url_for('admin_transactions_view', id=transaction.id) }}">{{ transaction.description or "No description" }}</a>
+        <a class="stretched-link" href="{{ url_for('admin_transactions_view', id=transaction.id) }}">{{ title }}</a>
       </h2>
       <p class="facts">
         <span>{{ transaction.user.name }}</span>
+        {% if kind %}<span>{{ kind }}</span>{% endif %}
         <span>{{ transaction.created_at.strftime("%d %b %Y, %H:%M UTC") }}</span>
       </p>
     </div>

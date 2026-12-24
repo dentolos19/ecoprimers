@@ -1,11 +1,13 @@
+import io
 import unittest
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
-from support import AppTestCase
+from support import AppTestCase, FakeLimiter, image_bytes
 
 from lib import weather
 from lib.enums import TransactionType
-from lib.format import plain_text
+from lib.format import activity, plain_text
 from lib.models import (
     Event,
     EventAttendee,
@@ -93,6 +95,45 @@ class PageTests(AppTestCase):
                 if response.mimetype == "text/html":
                     self.assertEqual(response.text.count("<h1"), 1)
                     self.assertIn("Eco Primers</title>", response.text)
+
+    def test_a_finished_task_leads_to_the_next_ones(self):
+        self.add(
+            Task(id="lamp", name="Lamp", description="d", points=5, criteria="c"),
+            Task(id="plant", name="Plant", description="d", points=5, criteria="c"),
+            Product(id="bag", name="Tote Bag", points=500, stock=1),
+        )
+        browser = self.browser("bob", AI_LIMIT=FakeLimiter())
+        verdict = {"answer": True, "reasoning": "A lamp that is off."}
+        with patch("lib.ai.analyze_image", return_value=verdict):
+            page = browser.post(
+                "/engagement/tasks/lamp",
+                data={"image": (io.BytesIO(image_bytes()), "photo.png")},
+            ).text
+        self.assertIn("395 more for", page)
+        self.assertIn('href="/engagement/tasks/plant"', page)
+        # Neither the task just finished nor the one from earlier today is offered again.
+        self.assertNotIn('href="/engagement/tasks/lamp"', page)
+        self.assertNotIn('href="/engagement/tasks/task"', page)
+
+    def test_points_history_is_grouped_by_month(self):
+        earned = "Points rewarded for verifying task: Lights Out."
+        self.add(
+            *(
+                Transaction(
+                    user_id="alice",
+                    type=TransactionType.EARNED,
+                    amount=5,
+                    description=earned,
+                    created_at=datetime(2026, month, day, tzinfo=UTC),
+                )
+                for month, day in ((11, 30), (12, 1), (12, 2))
+            )
+        )
+        page = self.browser("alice").get("/engagement/transactions").text
+        self.assertEqual(page.count("December 2026</h2>"), 1)
+        self.assertLess(page.index("December 2026"), page.index("November 2026"))
+        self.assertEqual(page.count("<h3>Lights Out</h3>"), 3)
+        self.assertNotIn(earned, page)
 
     def test_member_pages_need_a_session_and_admin_pages_an_administrator(self):
         public = {
@@ -313,6 +354,24 @@ class EventTests(AppTestCase):
         ).text
         self.assertIn("nothing was charged", page)
         self.assertEqual(self.fetch(User, "alice").points, 100)
+
+
+class ActivityTests(unittest.TestCase):
+    def test_splits_what_a_transaction_was_for(self):
+        for description, expected in {
+            "Points rewarded for verifying task: Lights Out.": (
+                "Lights Out",
+                "Task completed",
+            ),
+            "Points deducted by redeeming reward Mr. Cup.": (
+                "Mr. Cup",
+                "Reward redeemed",
+            ),
+            "Welcome gift": ("Welcome gift", ""),
+            None: ("No description", ""),
+        }.items():
+            with self.subTest(description=description):
+                self.assertEqual(activity(description), expected)
 
 
 if __name__ == "__main__":
