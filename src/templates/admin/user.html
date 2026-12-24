@@ -33,11 +33,11 @@ user_id %}
   {% if user %}
   <div class="vstack gap-5">
     {% call panel("Events", attendings | length) %} {% for attending in attendings %} {{ panel_row(attending.event.title,
-    "Signed up on " ~ (attending.created_at.date() | full_date), url_for("admin_events_manage", id=attending.event_id)) }}
+    "Signed up on " ~ (attending.created_at | full_date), url_for("admin_events_manage", id=attending.event_id)) }}
     {% else %} {{ empty("No Events Yet") }} {% endfor %} {% endcall %} {% call panel("Transactions", transactions |
     length) %} {% for transaction in transactions %} {{ panel_row(transaction.description or "No description", ("+" if
     transaction.type.value == "earned" else "−") ~ (transaction.amount | number) ~ " points on " ~
-    (transaction.created_at.date() | full_date), url_for("admin_transactions_view", id=transaction.id)) }} {% else %} {{
+    (transaction.created_at | full_date), url_for("admin_transactions_view", id=transaction.id)) }} {% else %} {{
     empty("No Transactions Yet") }} {% endfor %} {% endcall %}
   </div>
   {% endif %}

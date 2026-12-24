@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 
 from flask import Flask
 
+from lib.clock import local
 from utils import parse_date
 
 # How `routing/engagement.py` starts the description of each kind of transaction.
@@ -15,6 +16,9 @@ ACTIVITIES = {
 
 
 def as_date(value: str | date | None) -> date | None:
+    """Reads a date as it is, and a timestamp as the day it falls on in Singapore."""
+    if isinstance(value, datetime):
+        return local(value).date()
     return parse_date(value) if isinstance(value, str) else value
 
 
@@ -36,7 +40,14 @@ def relative_time(value: datetime) -> str:
     days = minutes // (24 * 60)
     if days < 7:
         return "Yesterday" if days == 1 else f"{days} days ago"
-    return f"{value.day} {value:%b %Y}"
+    day = local(value)
+    return f"{day.day} {day:%b %Y}"
+
+
+def full_time(value: datetime) -> str:
+    """Formats a timestamp as `2 Jan 2027, 14:05 SGT`."""
+    moment = local(value)
+    return f"{moment.day} {moment:%b %Y, %H:%M} SGT"
 
 
 def number(value: int) -> str:
@@ -74,6 +85,7 @@ def init(app: Flask) -> None:
         "activity": activity,
         "as_date": as_date,
         "full_date": full_date,
+        "full_time": full_time,
         "initials": initials,
         "number": number,
         "plain_text": plain_text,

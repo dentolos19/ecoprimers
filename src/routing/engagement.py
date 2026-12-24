@@ -2,7 +2,7 @@ import hashlib
 import io
 import uuid
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC
 from itertools import groupby
 
 import requests
@@ -17,7 +17,7 @@ from flask import (
 )
 from sqlalchemy import and_, exists, select
 
-from lib import accounts, ai, env, limits, storage
+from lib import accounts, ai, clock, env, limits, storage
 from lib.database import commit, guard, sql
 from lib.enums import TransactionType
 from lib.log import log_error
@@ -32,16 +32,10 @@ ALREADY_REWARDED = "You already earned points for this task today. Come back tom
 PHOTO_USED = "This photo already earned points. Take a new one."
 
 
-# Singapore stays on UTC+8 year-round, so a fixed offset avoids depending on tzdata in Workers.
-SINGAPORE = timezone(timedelta(hours=8))
-
-
 def rewarded_today(user_id: str):
     """Matches the rows that say a user earned a task's points since midnight in Singapore (UTC+8)."""
     midnight = (
-        datetime.now(SINGAPORE)
-        .replace(hour=0, minute=0, second=0, microsecond=0)
-        .astimezone(UTC)
+        clock.now().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
     )
     return and_(
         TaskStatus.user_id == user_id,
@@ -308,7 +302,7 @@ def transactions():
         months=[
             (month, list(items))
             for month, items in groupby(
-                user_transactions, lambda item: f"{item.created_at:%B %Y}"
+                user_transactions, lambda item: f"{clock.local(item.created_at):%B %Y}"
             )
         ],
         transactions=user_transactions,
@@ -335,7 +329,7 @@ def export_transactions():
     # Convert transactions to a list of dictionaries
     transactions_data = [
         {
-            "Date": transaction.created_at.strftime("%d/%m/%Y"),
+            "Date": clock.local(transaction.created_at).strftime("%d/%m/%Y"),
             "Description": transaction.description,
             "Points": transaction.amount,
             "Type": transaction.type.value,
@@ -393,7 +387,7 @@ def dashboard():
     redeemed: defaultdict[str, int] = defaultdict(int)
     for transaction in transactions:
         spent = transaction.type == TransactionType.REDEMPTION
-        day = transaction.created_at.date().isoformat()
+        day = clock.local(transaction.created_at).date().isoformat()
         (redeemed if spent else earned)[day] += transaction.amount
 
     total_earned, total_redeemed = sum(earned.values()), sum(redeemed.values())

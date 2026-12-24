@@ -1,11 +1,10 @@
 import os
-from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from sqlalchemy.orm import joinedload
 
-from lib import accounts, news, weather
+from lib import accounts, clock, news, weather
 from lib.database import add_once, commit, contains, sql
 from lib.models import Event, EventAttendee, Task
 from main import app
@@ -13,8 +12,8 @@ from utils import parse_date, redirect_back, require_login, text_field
 
 
 def today() -> str:
-    """Returns the date in UTC, which is never ahead of the date in Singapore, where the events are."""
-    return datetime.now(UTC).date().isoformat()
+    """Returns the date in Singapore, where the events are."""
+    return clock.today().isoformat()
 
 
 @app.context_processor

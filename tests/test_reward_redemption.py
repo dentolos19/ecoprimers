@@ -10,6 +10,7 @@ from sqlalchemy.exc import OperationalError
 from support import AppTestCase, FakeLimiter, image_bytes, limiters
 
 from lib.ai import AIUnavailable
+from lib.clock import SINGAPORE
 from lib.enums import TransactionType
 from lib.models import Product, Task, TaskStatus, Transaction, User
 from routing.engagement import test_secret_key
@@ -145,19 +146,15 @@ class TaskRewardTests(EngagementTestCase):
             )
         )
         from main import app
-        from routing.engagement import SINGAPORE, tasks_rewarded_today
+        from routing.engagement import tasks_rewarded_today
 
-        with app.app_context(), patch("routing.engagement.datetime") as mock_datetime:
+        with app.app_context(), patch("lib.clock.now") as now:
             # 2026-12-23 23:59:59 SGT (still same day in Singapore)
-            mock_datetime.now.side_effect = lambda tz=None: datetime(
-                2026, 12, 23, 15, 59, 59, tzinfo=UTC
-            ).astimezone(tz or SINGAPORE)
+            now.return_value = datetime(2026, 12, 23, 23, 59, 59, tzinfo=SINGAPORE)
             self.assertEqual(tasks_rewarded_today("alice"), {"task"})
 
             # 2026-12-24 00:00:00 SGT (new day in Singapore, even though still Dec 23 in UTC)
-            mock_datetime.now.side_effect = lambda tz=None: datetime(
-                2026, 12, 23, 16, 0, 0, tzinfo=UTC
-            ).astimezone(tz or SINGAPORE)
+            now.return_value = datetime(2026, 12, 24, tzinfo=SINGAPORE)
             self.assertEqual(tasks_rewarded_today("alice"), set())
 
     def test_a_photo_earns_points_once_for_everyone(self):

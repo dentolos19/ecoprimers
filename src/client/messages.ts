@@ -33,8 +33,9 @@ function isMessage(value: unknown): value is Message {
   );
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+const timeZone = "Asia/Singapore";
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone });
+const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short", timeZone });
 
 /** Builds the button that deletes a sent message. `base.ts` asks for confirmation before it submits. */
 function createDeletion(message: Message): HTMLFormElement {

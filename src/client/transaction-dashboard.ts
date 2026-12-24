@@ -8,7 +8,7 @@ const dailyChart = document.querySelector<HTMLCanvasElement>("#daily-points-char
 if (!chartData || !balanceChart || !dailyChart) throw new Error("Missing transaction chart elements.");
 const data: TransactionData = JSON.parse(chartData.textContent || "{}");
 
-// The days are dates in UTC, so they are also named in UTC.
+// The days are plain dates in Singapore time. `Date` reads a plain date as UTC, so naming it in UTC keeps the day.
 const dayFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
 const labels = data.days.map((day) => dayFormat.format(new Date(day)));
 

@@ -2,9 +2,11 @@
 
 import os
 import time
+from datetime import UTC, datetime
 
 import requests
 
+from lib.clock import local
 from lib.log import log_error
 from utils import is_web_url
 
@@ -29,6 +31,20 @@ _articles: list[dict[str, str | None]] = []
 _expires = 0.0
 
 
+def published_on(value: str | None) -> str:
+    """Returns the date in Singapore when an article came out, or an empty string when that is unknown."""
+    try:
+        moment = datetime.fromisoformat(value or "")
+    except ValueError:
+        return ""
+    # NewsAPI gives times in UTC.
+    return (
+        local(moment if moment.tzinfo else moment.replace(tzinfo=UTC))
+        .date()
+        .isoformat()
+    )
+
+
 def _article(item: dict) -> dict[str, str | None]:
     image = item.get("urlToImage")
     return {
@@ -37,7 +53,7 @@ def _article(item: dict) -> dict[str, str | None]:
         "description": item.get("description") or "",
         "image": image if is_web_url(image) else None,
         "source": (item.get("source") or {}).get("name") or "Unknown Source",
-        "date": (item.get("publishedAt") or "").split("T")[0],
+        "date": published_on(item.get("publishedAt")),
     }
 
 

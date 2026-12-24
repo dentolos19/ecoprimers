@@ -54,6 +54,7 @@ Messages are posted to `/api/messages` and stored in D1. The browser also opens 
 The app keeps SQLAlchemy models in [`lib/models.py`](../../src/lib/models.py) and talks to D1 through a small DB-API driver and `sqlite+d1` dialect in [`lib/d1.py`](../../src/lib/d1.py) (see [0004](../decisions/0004-d1-and-r2.md)).
 
 - Follow the SQLite conventions: lowercase text UUIDs, ISO 8601 UTC timestamps with milliseconds, booleans as `0` and `1`, and JSON stored as text.
+- Show and group timestamps in Singapore time with [`lib/clock.py`](../../src/lib/clock.py) or the `full_date` and `full_time` filters. Never read the date from a stored timestamp directly, because it is the date in UTC.
 - D1 has no interactive transactions or row locks. Reads run immediately, while writes wait until `session.commit()` and run as one atomic batch. A read in the same session does not see uncommitted writes, so commit before reading them back.
 - Write balance changes as SQL expressions, such as `User.points - price`, so they apply to the current value. When a write depends on a condition, add `guard(session, condition)` from [`lib/database.py`](../../src/lib/database.py) before it, with the condition as a SQLAlchemy expression rather than raw SQL; a false condition aborts the whole batch.
 - Add a row that must exist only once, such as a like or a sign-up, with `add_once(session, Model, ...)`. It checks again inside the batch, so a double click adds one row.

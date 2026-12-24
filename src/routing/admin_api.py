@@ -1,9 +1,9 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func
 
-from lib import accounts, ai, limits
+from lib import accounts, ai, clock, limits
 from lib.database import sql
 from lib.models import Event, EventAttendee, Post, Product, Transaction, User
 from lib.prompts import load
@@ -24,13 +24,14 @@ def complete_months(
 
 
 def monthly_counts(model: Any, now: datetime) -> list[dict[str, str | int]]:
-    """Counts the rows created in each of the last six months."""
+    """Counts the rows created in each of the last six months, in Singapore time."""
     year, month = divmod(now.year * 12 + now.month - 1 - 5, 12)
-    # Timestamps are ISO 8601 text, so the first seven characters are the year and month.
-    label = func.substr(model.created_at, 1, 7)
+    label = func.strftime("%Y-%m", model.created_at, "+8 hours")
     rows = (
         sql.session.query(label, func.count(model.id))
-        .filter(model.created_at >= datetime(year, month + 1, 1, tzinfo=UTC))
+        .filter(
+            model.created_at >= datetime(year, month + 1, 1, tzinfo=clock.SINGAPORE)
+        )
         .group_by(label)
         .all()
     )
@@ -38,7 +39,7 @@ def monthly_counts(model: Any, now: datetime) -> list[dict[str, str | int]]:
 
 
 def analyze() -> dict[str, Any]:
-    now = datetime.now(UTC)
+    now = clock.now()
     return {
         "totalUsers": sql.session.query(func.count(User.id)).scalar(),
         "totalEvents": sql.session.query(func.count(Event.id)).scalar(),

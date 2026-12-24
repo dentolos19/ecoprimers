@@ -3,8 +3,7 @@
   <h1>Transaction</h1>
   <dl class="summary">
     {% for label, value in [ ("Member", transaction.user.name), ("Type", transaction.type.value | capitalize), ("Points",
-    transaction.amount | number), ("Description", transaction.description), ("Date", transaction.created_at.strftime("%d
-    %b %Y, %H:%M UTC")), ("ID", transaction.id), ] %}
+    transaction.amount | number), ("Description", transaction.description), ("Date", transaction.created_at | full_time), ("ID", transaction.id), ] %}
     <div>
       <dt>{{ label }}</dt>
       <dd class="text-break text-end">{{ value or "None" }}</dd>

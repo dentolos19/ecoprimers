@@ -21,7 +21,7 @@ block body %}
         <h3>{{ title }}</h3>
         <p class="facts">
           {% if kind %}<span>{{ kind }}</span>{% endif %}
-          <span>{{ transaction.created_at.date() | full_date }}</span>
+          <span>{{ transaction.created_at | full_date }}</span>
         </p>
       </div>
       <strong class="amount {{ 'amount-earned' if earned }}">{{ "+" if earned else "−" }}{{ transaction.amount | number }}</strong>

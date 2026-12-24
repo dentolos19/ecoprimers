@@ -5,7 +5,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from flask import flash, redirect, request, session, url_for
 
-from lib import accounts
+from lib import accounts, clock
 
 
 def redirect_back(fallback: str, anchor: str = ""):
@@ -120,4 +120,4 @@ def parse_date(value: str | None) -> date | None:
 def birthday_field() -> str:
     """Returns the form's optional birthday, or an empty string when it is not a past date."""
     birthday = parse_date(text_field("birthday", 10))
-    return birthday.isoformat() if birthday and birthday <= date.today() else ""
+    return birthday.isoformat() if birthday and birthday <= clock.today() else ""

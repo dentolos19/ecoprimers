@@ -11,7 +11,7 @@ Event" }}{% endblock %} {% block abody %}
   </form>
 
   {% if event %} {% call panel("Attendees", event.attendees | length) %} {% for attendee in event.attendees %} {{
-  panel_row(attendee.user.name, "Signed up on " ~ (attendee.created_at.date() | full_date), url_for("admin_users_manage",
+  panel_row(attendee.user.name, "Signed up on " ~ (attendee.created_at | full_date), url_for("admin_users_manage",
   id=attendee.user_id)) }} {% else %} {{ empty("No Attendees Yet") }} {% endfor %} {% endcall %} {% endif %}
 </div>
 {% endblock %}
