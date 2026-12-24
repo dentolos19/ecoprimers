@@ -8,7 +8,6 @@ dependencies = [
   "openai",
   "pillow",
   "pycryptodome",
-  "python-dotenv",
   "requests",
   "resend",
   "sqlalchemy",
