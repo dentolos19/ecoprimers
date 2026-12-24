@@ -1,6 +1,4 @@
-import { closeLater, toast } from "./toast";
-
-export { toast };
+import { closeLater } from "./toast";
 
 /** Asks in the shared dialog before a form with `data-confirm` is submitted, and resolves to the answer. */
 function confirmSubmit(form: HTMLFormElement): Promise<boolean> {

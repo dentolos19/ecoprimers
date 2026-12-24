@@ -102,12 +102,9 @@ body {
 h1,
 h2,
 h3,
-.h1,
 .h2,
 .h3,
 .h4,
-.h5,
-.h6,
 .figure-number {
   font-family: var(--font-heading);
   font-weight: 600;
@@ -115,8 +112,7 @@ h3,
   text-wrap: balance;
 }
 
-h1,
-.h1 {
+h1 {
   font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.25rem);
 }
 
@@ -257,22 +253,6 @@ p {
 }
 
 /* Surfaces */
-
-.card,
-.list-group {
-  --bs-card-bg: var(--surface);
-  --bs-card-border-color: var(--line);
-  --bs-card-border-radius: var(--bs-border-radius-lg);
-  --bs-card-inner-border-radius: calc(var(--bs-border-radius-lg) - 1px);
-  --bs-list-group-bg: var(--surface);
-  --bs-list-group-border-color: var(--line);
-  --bs-list-group-action-hover-bg: var(--leaf-soft);
-  --bs-list-group-action-hover-color: var(--ink);
-  --bs-list-group-action-active-bg: var(--leaf-soft);
-  --bs-list-group-active-bg: var(--leaf-soft);
-  --bs-list-group-active-color: var(--ink);
-  --bs-list-group-active-border-color: var(--line);
-}
 
 .dropdown-menu,
 .modal,

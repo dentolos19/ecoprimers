@@ -1,5 +1,5 @@
 {
-  "include": ["src/client", "src/client-globals.d.ts", "alchemy.run.ts"],
+  "include": ["src/client", "alchemy.run.ts"],
   "compilerOptions": {
     "target": "ESNext",
     "module": "ESNext",
