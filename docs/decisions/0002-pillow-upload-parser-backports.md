@@ -17,4 +17,4 @@ Keep Pillow's redistribution license in [`scripts/pillow-backport-license.txt`](
 
 - The backports do not include all security fixes in Pillow 13. The Worker only opens and verifies images; decoding pixels, seeking animation frames, transforming, or encoding images requires reassessing the older wheel first.
 - Remove the backports and the license file once an ABI-compatible Pillow 13 wheel is available.
-- The fixes and advisories are listed in the [Cloudflare guide](../guides/cloudflare.md#pillow-backports).
+- The fixes and advisories are listed in the [Cloudflare guide](../guides/development.md#pillow-backports).

@@ -1,7 +1,7 @@
 """Removes metadata from uploaded photos. A phone writes where and when it took a photo into the file.
 
 It only copies or skips whole blocks of the file, so nothing is decoded and Pillow is not involved. See the image upload
-rules in the Cloudflare guide.
+rules in the development guide.
 """
 
 import re

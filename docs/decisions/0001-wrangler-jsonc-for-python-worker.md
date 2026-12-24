@@ -14,4 +14,4 @@ Keep Wrangler and [`wrangler.jsonc`](../../wrangler.jsonc) as the Worker configu
 ## Consequences
 
 - The Worker name, custom domain, Hyperdrive binding, and Durable Object are configured in `wrangler.jsonc`.
-- Builds must go through `just build` or `just deploy` so Python dependencies are vendored for the runtime. See the [Cloudflare guide](../guides/cloudflare.md).
+- Builds must go through `just build` or `just deploy` so Python dependencies are vendored for the runtime. See the [Cloudflare guide](../guides/development.md).

@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Upstream fixes are linked in docs/guides/cloudflare.md.
+# Upstream fixes are linked in docs/guides/development.md.
 # The redistribution license is in pillow-backport-license.txt beside this script.
 PATCH_FILES = {
     "GifImagePlugin.py": (

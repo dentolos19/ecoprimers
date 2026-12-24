@@ -35,4 +35,4 @@ Eco Primers encourages sustainable, eco-friendly habits by rewarding people for 
 ### Out of Scope
 
 - Donations do not process payments; the form only validates the amount and thanks the member.
-- The Worker does not decode, transform, or encode uploaded images. See the [Cloudflare guide](docs/guides/cloudflare.md#image-uploads).
+- The Worker does not decode, transform, or encode uploaded images. See the [development guide](docs/guides/development.md#image-uploads).

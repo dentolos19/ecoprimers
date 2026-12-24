@@ -62,8 +62,9 @@ It is a server-rendered Flask app with small TypeScript client scripts, deployed
 - [Product Specifications](PRODUCT.md)
 - [Design System](DESIGN.md)
 - [Documentation Guidelines](docs/README.md)
-- [Cloudflare Development](docs/guides/cloudflare.md)
+- [Local Development](docs/guides/development.md)
 - [Deployment](docs/guides/deployment.md)
+- [Security Checks](docs/guides/security-checks.md)
 
 ## License
 

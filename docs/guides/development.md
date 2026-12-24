@@ -1,29 +1,27 @@
-# Cloudflare Development
+# Local Development
 
-This guide covers how the Python Worker is built, run locally, and stored. Deployment is in the [Deployment guide](deployment.md).
+This guide covers the local stack, the Python Worker, its data, and checks. Follow the [README Setup](../../README.md#setup) for prerequisites and the first run. Product behavior is in [`PRODUCT.md`](../../PRODUCT.md).
 
-## Tooling
+## Local Stack
 
-Use `just install` to install Bun and Python dependencies. `just check` uses Bun's built-in linter, formatter, and type checker, followed by Ruff and ty. Formatter options live in `bunfig.toml`; Jinja templates retain their required exclusion. The line-width guide remains in `.editorconfig`.
+`just start` runs `alchemy dev` from [`alchemy.run.ts`](../../alchemy.run.ts) for the `dev_<user>` stage, with the client bundle in watch mode. The Worker, D1, R2, and the `Room` Durable Object all run on this machine in workerd, and the stage's state stays in `.alchemy/`. Nothing is created in Cloudflare.
 
-[Alchemy](https://alchemy.run) declares the Worker, D1 database, R2 bucket, and Durable Object in [`alchemy.run.ts`](../../alchemy.run.ts). Always build through `just build`, `just start`, `just plan`, or `just deploy`; calling Alchemy directly skips the vendoring and Pillow safeguards.
+- The local D1 database applies the migrations in `migrations/` and imports [`scripts/seed.sql`](../../scripts/seed.sql) when `just start` begins. Local data persists between runs; delete `.alchemy/` to start over.
+- Restart `just start` after changing Python dependencies or when an edit does not reload.
+
+## Secrets
+
+The app reads its secrets from the `ecoprimers` project in [Infisical](https://infisical.com): `just start` and every stage other than `production` use the `dev` environment. A local `.env` replaces Infisical for those stages, so someone without Infisical access can fill in [`.env.template`](../../.env.template) and run `just start`. `alchemy.run.ts` derives the other settings from the stage (see [0006](../decisions/0006-derived-configuration.md)).
 
 ## Python Worker
 
-`just build` bundles the client scripts into `public/static/js` and runs [`scripts/vendor.py`](../../scripts/vendor.py), which resolves `pyproject.toml` against the Pyodide wheel index into `src/python_modules` and applies the Pillow backports. Alchemy uploads that folder as-is, together with the `.py` files under `src/` (see [0003](../decisions/0003-alchemy-and-infisical.md)).
+Always build through `just build`, `just start`, `just plan`, or `just deploy`; calling Alchemy directly skips the vendoring and Pillow safeguards. `just build` bundles the client scripts into `public/static/js` and runs [`scripts/vendor.py`](../../scripts/vendor.py), which resolves `pyproject.toml` against the Pyodide wheel index into `src/python_modules` and applies the Pillow backports. Alchemy uploads that folder as-is, together with the `.py` files under `src/` (see [0003](../decisions/0003-alchemy-and-infisical.md)).
 
 - Alchemy uploads only Python files, so `vendor.py` links `src/templates` and `src/prompts` into the vendored `ecoprimers_files` package, and [`lib/files.py`](../../src/lib/files.py) finds them there.
 - The compatibility date in `alchemy.run.ts` selects Python 3.14, and `vendor.py` targets the same interpreter and index. Change them together.
 - Vendoring runs again when `pyproject.toml` or the vendoring scripts change. Pass `--force` to `scripts/vendor.py` to redo it.
+- [`main.py`](../../src/main.py) creates the Flask app and imports every module in [`src/routes/`](../../src/routes/), which registers its routes. A new module there needs a line in that import. Shared code is in [`src/lib/`](../../src/lib/).
 - Pyodide's `hashlib` lacks `pbkdf2_hmac`, which Werkzeug's password hashing needs, so [`lib/compat.py`](../../src/lib/compat.py) fills it in with PyCryptodome when the Worker starts.
-
-## Local Development
-
-`just start` runs `alchemy dev` for the `dev_<user>` stage with the client bundle in watch mode. The Worker, D1, R2, and the `Room` Durable Object all run on this machine in workerd, and the stage's state stays in `.alchemy/`. Nothing is created in Cloudflare.
-
-- Secrets come from `.env` when it exists, otherwise from Infisical's `dev` environment.
-- The local D1 database applies the migrations in `migrations/` and imports [`scripts/seed.sql`](../../scripts/seed.sql) when `just start` begins. Local data persists between runs; delete `.alchemy/` to start over.
-- Restart `just start` after changing Python dependencies or when an edit does not reload.
 
 ## Static Files and Caching
 
@@ -59,8 +57,7 @@ The app keeps SQLAlchemy models in [`lib/models.py`](../../src/lib/models.py) an
 - Write balance changes as SQL expressions, such as `User.points - price`, so they apply to the current value. When a write depends on a condition, add `guard(session, condition)` from [`lib/database.py`](../../src/lib/database.py) before it, with the condition as a SQLAlchemy expression rather than raw SQL; a false condition aborts the whole batch.
 - Add a row that must exist only once, such as a like or a sign-up, with `add_once(session, Model, ...)`. It checks again inside the batch, so a double click adds one row.
 - Search text with `contains(column, text)`. D1 fails on a `LIKE` pattern over 50 bytes, and `contains` also takes `%` and `_` literally.
-- Change the schema by adding a numbered SQL file to `migrations/`. Alchemy applies pending files on the next `just start` or `just deploy` and refuses edited ones, so never change an applied file. `tests/test_migrations.py` fails until the migrations match the models.
-- Tests run against in-memory SQLite and a fake D1 binding, so they need no services.
+- Change the schema by adding a numbered SQL file to `migrations/`. Alchemy applies pending files on the next `just start` or `just deploy` and refuses edited ones, so never change an applied file.
 
 ## Pillow Backports
 
@@ -80,3 +77,15 @@ Uploads are stored in the R2 bucket bound as `BUCKET`, keyed by a UUID and serve
 [`lib/metadata.py`](../../src/lib/metadata.py) then removes the Exif, XMP, and text blocks of PNG and JPEG files, which can hold where a photo was taken. It copies whole blocks and decodes nothing, and it keeps the color profile and rotation. This happens before a photo is stored or sent to the AI provider. See [0008](../decisions/0008-photo-privacy-and-reuse.md).
 
 The backports do not include all security fixes in Pillow 13. The current upload validator opens and verifies images; it does not decode pixels, seek animation frames, transform, or encode images. Do not add those operations to the Worker without reassessing the older wheel. Review the [release notes](https://pillow.readthedocs.io/en/stable/releasenotes/13.0.0.html) when changing image handling or when a compatible Worker wheel becomes available.
+
+## Tests
+
+- `just test` runs the suites in `tests/test_*.py` with `unittest`, against in-memory SQLite and a fake D1 binding, so they need no services.
+- Tests that go through the whole app extend `AppTestCase` in [`tests/helpers/app.py`](../../tests/helpers/app.py). It creates the members `alice` and `bob` and the administrator `admin`, signs them in with `self.browser("alice")`, and keeps every test off the network.
+- `tests/test_migrations.py` fails until the migrations match the models.
+
+## Checks
+
+- `just check` runs lint fixes, formatting, and type checks for TypeScript (`bun lint --fix`, `bun fmt`, `bun check --no-script`) and Python (`ruff check --fix`, `ruff format`, `ty check`). It can rewrite files. `bunfig.toml` leaves the Jinja templates out of formatting.
+- `just secure` runs the [security checks](security-checks.md).
+- The [Quality Gate](../../.github/workflows/test.yml) runs `just check` and `just test` on pull requests and before every deployment.

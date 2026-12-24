@@ -35,4 +35,4 @@ Application secrets live in the `ecoprimers` Infisical project, `prod` for produ
 ### References
 
 - [Deployment](../guides/deployment.md).
-- [Cloudflare Development](../guides/cloudflare.md).
+- [Cloudflare Development](../guides/development.md).

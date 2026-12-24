@@ -17,7 +17,7 @@ Every stage except `production` imports [`scripts/seed.sql`](../../scripts/seed.
 
 Cloudflare resources that hold data or state are protected in `production`: the D1 database, the R2 bucket, and the Worker, which hosts the `Room` Durable Object. A plan or deploy that would replace or delete one fails, and `destroy` refuses. Remove `protect` from [`alchemy.run.ts`](../../alchemy.run.ts) on purpose before such a change. Other stages are not protected.
 
-Deployed stages keep their state in Cloudflare, in the `ecoprimers-state` Worker, so CI and every machine with the Cloudflare credentials share it. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, Durable Objects, D1, R2, Turnstile, and the `dennise.me` zone's Workers routes.
+Deployed stages keep their state in Cloudflare, in the `denizen-state` Worker at `state.dennise.me`, which every project shares and the Denizen repository provisions, so CI and every machine with the Cloudflare credentials use the same state. Secrets stored in state are encrypted with `ALCHEMY_PASSWORD`; keep it in a password manager, since losing it loses access to them. The deployment token needs access to Workers Scripts, Durable Objects, D1, R2, Turnstile, and the `dennise.me` zone's Workers routes.
 
 ## Secrets
 
