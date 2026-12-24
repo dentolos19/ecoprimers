@@ -14,5 +14,10 @@ area, field, password %} {% set messages_in_page = true %} {% block title %}Sign
   <button class="btn btn-primary w-100" type="submit" data-pending-label="Signing Up…">Sign Up</button>
 </form>
 {{ google("Sign Up with Google") }}
+<p class="text-center text-body-secondary small">
+  By signing up, you agree to the
+  <a href="https://dennise.me/terms" target="_blank" rel="noopener">Terms of Service</a> and
+  <a href="https://dennise.me/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+</p>
 <p class="text-center">Already have an account? <a href="{{ url_for('login') }}">Sign In</a></p>
 {% endcall %} {% endblock %}
