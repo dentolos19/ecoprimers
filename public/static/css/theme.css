@@ -304,6 +304,12 @@ p {
   --bs-alert-border-color: transparent;
 }
 
+.alert-danger {
+  --bs-alert-color: var(--danger);
+  --bs-alert-bg: var(--danger-soft);
+  --bs-alert-border-color: transparent;
+}
+
 .btn-close {
   padding: 0.875rem;
 }

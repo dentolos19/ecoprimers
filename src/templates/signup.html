@@ -1,5 +1,5 @@
 {% extends "base.html" %} {% from "components/auth.html" import card, google with context %} {% from "components/forms.html" import
-area, field, password %} {% block title %}Sign Up{% endblock %} {% block body %} {% call card("Sign Up") %}
+area, field, password %} {% set messages_in_page = true %} {% block title %}Sign Up{% endblock %} {% block body %} {% call card("Sign Up") %}
 <form class="vstack gap-3" method="post" action="{{ url_for('signup') }}">
   {{ field("name", "Name", form.name, autocomplete="name", maxlength=100, hint="Other members see this.") }} {{
   field("email", "Email", form.email, type="email", autocomplete="email", maxlength=254) }} {{ password("password",

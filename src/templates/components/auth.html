@@ -17,6 +17,10 @@
       <p class="text-body-secondary">{{ text }}</p>
       {% endif %}
     </div>
+    {# Above the form, where a toast would cover the title on phones. #}
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="alert alert-{{ 'danger' if category == 'danger' else 'info' }}" role="{{ 'alert' if category == 'danger' else 'status' }}">{{ message }}</p>
+    {% endfor %}
     {{ caller() }}
   </div>
 </div>

@@ -1,6 +1,7 @@
-{# Messages from the last request. `toast.ts` makes the same markup and closes the ones that need no answer. #}
+{# Messages from the last request. `toast.ts` makes the same markup and closes the ones that need no answer.
+Pages that set `messages_in_page` show them in the page instead, as `components/auth.html` does. #}
 <div id="toaster" class="toaster" aria-live="polite">
-  {% with messages = get_flashed_messages(with_categories=true) %} {% for category, message in messages %}
+  {% with messages = [] if messages_in_page else get_flashed_messages(with_categories=true) %} {% for category, message in messages %}
   <div class="toast toast-{{ category }} show" role="{{ 'alert' if category == 'danger' else 'status' }}">
     <div class="d-flex align-items-start">
       <div class="toast-body">

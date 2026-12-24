@@ -1,12 +1,12 @@
 import requests
-from flask import flash, redirect, render_template, request, url_for
+from flask import flash, redirect, render_template, request, session, url_for
 
 from lib import accounts, email, google, limits
 from lib.database import commit, sql
 from lib.log import log_error
 from lib.models import User, UserRole, now
 from main import app
-from utils import birthday_field, text_field
+from utils import after_sign_in, birthday_field, text_field
 
 TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a minute and try again."
 EMAIL_TAKEN = "An account with this email already exists."
@@ -16,6 +16,10 @@ EMAIL_TAKEN = "An account with this email already exists."
 def login():
     if accounts.current_user():
         return redirect(url_for("home"))
+
+    # Posts are public, so signing in to like one starts from a link instead of a page that asks for it.
+    if post_id := request.args.get("post"):
+        session["next"] = url_for("community_posted", post_id=post_id[:100])
 
     address = text_field("email", 254)
     if request.method == "POST":
@@ -27,9 +31,11 @@ def login():
         # Runs for unknown addresses too, so the time taken does not reveal who has an account.
         matches = accounts.verify_password(user, request.form.get("password", ""))
         if user and matches:
-            accounts.sign_in(user)
+            response = after_sign_in(
+                user, url_for("admin" if user.role == UserRole.ADMIN else "home")
+            )
             flash("You are signed in.", "success")
-            return redirect(url_for("admin" if user.role == UserRole.ADMIN else "home"))
+            return response
 
         flash("Invalid email or password. Please try again.", "danger")
         return render_template("login.html", email=address), 401
@@ -112,12 +118,12 @@ def login_authorize():
         flash("We could not sign you in. Please try again.", "danger")
         return redirect(url_for("login"))
 
-    accounts.sign_in(user)
+    response = after_sign_in(user, url_for("home"))
     flash(message, "success")
     if created and limits.check_email(address):
         email.send_welcome(address)
 
-    return redirect(url_for("home"))
+    return response
 
 
 def signup_problem(name: str, address: str, password: str) -> str | None:
