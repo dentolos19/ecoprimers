@@ -121,13 +121,6 @@ function setUpPassword(button: HTMLButtonElement) {
   });
 }
 
-// On phones the admin links scroll sideways, so the current one may start out of view.
-const adminLink = document.querySelector<HTMLElement>(".sidenav [aria-current]");
-if (adminLink?.parentElement) {
-  const { parentElement: links } = adminLink;
-  links.scrollLeft = adminLink.offsetLeft - links.offsetLeft - (links.clientWidth - adminLink.offsetWidth) / 2;
-}
-
 document.querySelectorAll<HTMLElement>("[data-upload]").forEach(setUpUpload);
 document.querySelectorAll<HTMLButtonElement>("[data-show-password]").forEach(setUpPassword);
 document.querySelectorAll<HTMLElement>("#toaster .toast").forEach(closeLater);

@@ -370,7 +370,8 @@
 
 @media (max-width: 575.98px) {
   .stat-row > .stat {
-    padding: 0.75rem;
+    padding: 0.75rem 0.625rem;
+    font-size: 0.875rem;
   }
 
   .tile-grid:not(.tile-grid-small) > .tile > .photo-square {
@@ -480,7 +481,8 @@
 }
 
 .row-text h2,
-.row-text h3 {
+.row-text h3,
+.row-text h4 {
   font-family: var(--font-body);
   font-size: 1rem;
   font-weight: 600;
@@ -667,6 +669,13 @@ a.stat:hover {
   gap: 0.75rem;
 }
 
+@media (max-width: 575.98px) {
+  .form-actions > .btn {
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+  }
+}
+
 .password {
   position: relative;
 }
@@ -848,16 +857,39 @@ article.post ~ article.post {
   margin-inline: auto;
 }
 
+/* All six links fit on every screen: two rows of three on phones, one row on tablets, and a column from 992px. */
 .sidenav {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
   gap: 0.25rem;
   padding: 0.5rem 1rem;
-  overflow-x: auto;
   border-bottom: 1px solid var(--line);
 }
 
 .admin .page {
   padding-top: 1.5rem;
+}
+
+@media (max-width: 767.98px) {
+  .sidenav a {
+    gap: 0.375rem;
+    justify-content: center;
+    padding-inline: 0.375rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .sidenav i {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .sidenav {
+    grid-template-columns: repeat(6, auto);
+    justify-content: start;
+  }
 }
 
 @media (min-width: 992px) {
@@ -869,8 +901,9 @@ article.post ~ article.post {
   .sidenav {
     position: sticky;
     top: 4rem;
-    flex-direction: column;
+    grid-template-columns: 1fr;
     align-self: start;
+    justify-content: stretch;
     padding: 1.5rem 0 1.5rem 1rem;
     border-bottom: 0;
   }
@@ -1135,8 +1168,13 @@ summary {
 }
 
 @media (max-width: 359.98px) {
+  /* Out of sight, but still the link's name for screen readers. */
   .brand-name {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
