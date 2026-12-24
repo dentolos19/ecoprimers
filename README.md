@@ -31,7 +31,7 @@ It is a server-rendered Flask app with small TypeScript client scripts, deployed
 
 ### Prerequisites
 
-- [Bun](https://bun.sh) 1.4 or newer
+- [Bun](https://bun.sh) 1.5 or newer
 - [uv](https://docs.astral.sh/uv) with Python 3.12 or newer
 - [Just](https://just.systems)
 - [Docker](https://www.docker.com), only for `just secure`

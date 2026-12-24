@@ -1,19 +1,26 @@
 *.egg-info/
+*.tsbuildinfo
 .DS_Store
 .alchemy/
+.cloudflare/
 .env*
+.idea/
+.mypy_cache/
 .playwright-cli/
 .pytest_cache/
 .ruff_cache/
 .tmp/
 .venv/
+.vs/
 .wrangler/
 Desktop.ini
 Thumbs.db
 __pycache__/
 build/
+coverage/
 dist/
 node_modules/
+out/
 public/static/js/
 python_modules/
 

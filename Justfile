@@ -5,7 +5,7 @@ set dotenv-override
 environment := ""
 dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
 stage := if environment == "" { "production" } else { environment }
-client := "src/client/base.ts src/client/chat.ts src/client/community.ts src/client/dashboard.ts src/client/messages.ts src/client/rewards.ts src/client/theme.ts src/client/transaction-dashboard.ts src/client/utils.ts"
+client := "src/client/base.ts src/client/chat.ts src/client/community.ts src/client/dashboard.ts src/client/messages.ts src/client/rewards.ts src/client/theme.ts src/client/transaction-dashboard.ts"
 
 setup: install build
 
@@ -52,8 +52,8 @@ secure:
 plan *args: build
     bun x alchemy plan --stage {{ quote(stage) }} {{ args }}
 
-drift: build
-    bun x alchemy drift --stage {{ quote(stage) }}
+drift *args: install build
+    bun x alchemy drift --stage {{ quote(stage) }} --no-input {{ args }}
 
 deploy *args: install build
     bun x alchemy deploy --stage {{ quote(stage) }} {{ args }}
