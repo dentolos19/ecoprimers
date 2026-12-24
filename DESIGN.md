@@ -40,6 +40,7 @@ The leaf, with two opposite corners rounded, marks living things: photos, member
 - The dock ends with a slim notice that the app is a concept, not for use in real situations. It shows on every page.
 - Content is at most 80rem wide, in line with the top bar. Forms and feeds use `page-narrow`.
 - Admin pages extend [`admin/base.html`](src/templates/admin/base.html), which adds a labeled sidebar. Below 992px it becomes one row, and on phones two rows of three, so every link stays in view.
+- Pages fade into each other through view transitions in [`base.css`](public/static/css/base.css), while the top bar and dock stay still.
 
 ## Components
 
