@@ -9,8 +9,7 @@ endblock %} {% block body %}
         <li>{{ icon("calendar-event") }}<span>{{ event.date | full_date }}</span></li>
         <li>{{ icon("geo-alt") }}<span>{{ event.location }}</span></li>
         <li>
-          {{ icon("people") }}<span>{{ event.attendees | length }} {{ "went" if ended else "going" }}{{ ", including you"
-          if attending }}</span>
+          {{ icon("people") }}<span>{{ event.attendees | length }} {{ "went" if ended else "going" }}{{ ", including you" if attending and ended }}</span>
         </li>
         {% if weather %}
         <li>
@@ -22,10 +21,12 @@ endblock %} {% block body %}
       </ul>
 
       <div class="mt-4">
-        {% if ended %}
+        {% if attending and not ended %}
+        <p><span class="tag">{{ icon("check-lg") }}You Are Going</span></p>
+        {% endif %} {% if ended %}
         <p class="alert alert-info m-0">This event has ended.</p>
         {% elif not is_logged_in %}
-        <a class="btn btn-primary btn-lg" href="{{ url_for('login') }}">Sign In to Join</a>
+        <a class="btn btn-primary btn-lg" href="{{ url_for('event_signup', id=event.id) }}">Sign In to Join</a>
         {% elif attending %}
         <form
           method="post"
@@ -41,13 +42,14 @@ endblock %} {% block body %}
         <a class="btn btn-primary btn-lg" href="{{ url_for('event_signup', id=event.id) }}">Sign Up for Event</a>
         {% endif %}
       </div>
+
+      {% if event.description %}
+      <section class="mt-5">
+        <h2>About This Event</h2>
+        <p class="event-description">{{ event.description }}</p>
+      </section>
+      {% endif %}
     </div>
   </div>
-  {% if event.description %}
-  <section class="section">
-    <h2>About This Event</h2>
-    <p class="event-description">{{ event.description }}</p>
-  </section>
-  {% endif %}
 </div>
 {% endblock %}

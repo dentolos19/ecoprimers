@@ -28,6 +28,11 @@ endblock %} {% block body %} {% set left = tasks | rejectattr("id", "in", reward
       <div class="rows">
         {% for event in attending or events %}{{ event_row(event, attending=attending | length > 0) }}{% endfor %}
       </div>
+      {% set others = events | rejectattr("id", "in", attending | map(attribute="id") | list) | list %}
+      {% if attending and others %}
+      <h3 class="mt-4 mb-3">More Events to Join</h3>
+      <div class="rows">{% for event in others %}{{ event_row(event, heading="h4") }}{% endfor %}</div>
+      {% endif %}
       {% else %} {{ empty("No Events Planned", "Events you can join appear here.") }} {% endif %}
     </section>
   </div>
