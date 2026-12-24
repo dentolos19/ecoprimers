@@ -9,9 +9,8 @@ from unittest.mock import patch
 from support import AppTestCase
 
 from lib.clock import SINGAPORE
-from lib.enums import TransactionType
 from lib.format import as_date, full_date, full_time, relative_time
-from lib.models import Event, Transaction
+from lib.models import Event, Transaction, TransactionType
 from lib.news import published_on
 
 BEFORE = datetime(2026, 11, 30, 15, 59, 59, tzinfo=UTC)

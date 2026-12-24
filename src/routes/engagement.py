@@ -21,9 +21,8 @@ from sqlalchemy import and_, exists, select
 from lib import accounts, ai, clock, limits, storage
 from lib.accounts import require_login
 from lib.database import commit, guard, sql
-from lib.enums import TransactionType
 from lib.log import log_error
-from lib.models import Product, Task, TaskStatus, Transaction, User
+from lib.models import Product, Task, TaskStatus, Transaction, TransactionType, User
 from lib.prompts import load
 from main import app
 

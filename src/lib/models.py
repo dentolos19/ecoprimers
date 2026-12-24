@@ -11,12 +11,16 @@ from sqlalchemy.orm import (
     relationship,
 )
 
-from lib.enums import TransactionType
-
 
 class UserRole(str, enum.Enum):
     USER = "user"
     ADMIN = "admin"
+
+
+class TransactionType(enum.Enum):
+    DONATION = "donation"
+    REDEMPTION = "redemption"
+    EARNED = "earned"
 
 
 class Timestamp(TypeDecorator):
@@ -56,13 +60,6 @@ class Base(DeclarativeBase):
         onupdate=now,
     )
 
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "created_at": self.created_at.isoformat(),
-            "updated_at": self.updated_at.isoformat(),
-        }
-
 
 class User(Base):
     __tablename__ = "users"
@@ -72,19 +69,13 @@ class User(Base):
     name: Mapped[str]
     points: Mapped[int] = mapped_column(default=0)
     bio: Mapped[str | None]
-    birthday: Mapped[str | None]  # TODO: Use datetime
+    # A plain date such as `2001-02-03`, or empty. It is not a moment, so it has no time zone.
+    birthday: Mapped[str | None]
     # The old password reset answer. Reset links replaced it and nothing reads it.
     security: Mapped[str | None]
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.USER)
     # When the user last proved they own `email`, with Google sign-in or a password reset link.
     email_verified_at: Mapped[datetime | None] = mapped_column(Timestamp)
-
-    followings: Mapped[list["UserFollow"]] = relationship(
-        back_populates="user", foreign_keys="UserFollow.user_id"
-    )
-    followers: Mapped[list["UserFollow"]] = relationship(
-        back_populates="follower", foreign_keys="UserFollow.follower_id"
-    )
 
 
 class UserFollow(Base):
@@ -93,10 +84,8 @@ class UserFollow(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     follower_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
 
-    user = relationship("User", foreign_keys=[user_id], back_populates="followings")
-    follower = relationship(
-        "User", foreign_keys=[follower_id], back_populates="followers"
-    )
+    user: Mapped["User"] = relationship(foreign_keys=[user_id])
+    follower: Mapped["User"] = relationship(foreign_keys=[follower_id])
 
 
 class Event(Base):
@@ -150,7 +139,6 @@ class PostLike(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
 
     post: Mapped["Post"] = relationship(back_populates="likes")
-    user: Mapped["User"] = relationship()
 
 
 class PostComment(Base):
@@ -172,7 +160,6 @@ class PostSaved(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
 
     post: Mapped["Post"] = relationship(back_populates="saves")
-    user: Mapped["User"] = relationship()
 
 
 class Task(Base):
@@ -197,8 +184,7 @@ class TaskStatus(Base):
     completed: Mapped[bool] = mapped_column(default=False)
     attempts: Mapped[int] = mapped_column(default=0)
 
-    task: Mapped["Task"] = relationship()
-    user: Mapped["User"] = relationship()
+    task: Mapped["Task"] = relationship(back_populates="players")
 
 
 class Product(Base):
@@ -234,7 +220,10 @@ class Message(Base):
     receiver: Mapped["User"] = relationship(foreign_keys=[receiver_id])
 
     def to_dict(self):
-        return super().to_dict() | {
+        return {
+            "id": self.id,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
             "sender_id": self.sender_id,
             "receiver_id": self.receiver_id,
             "message": self.message,

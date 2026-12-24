@@ -12,8 +12,7 @@ from support import AppTestCase, FakeLimiter, image_bytes, limiters
 
 from lib.ai import AIUnavailable
 from lib.clock import SINGAPORE
-from lib.enums import TransactionType
-from lib.models import Product, Task, TaskStatus, Transaction, User
+from lib.models import Product, Task, TaskStatus, Transaction, TransactionType, User
 from routes.engagement import test_secret_key
 
 

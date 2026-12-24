@@ -6,7 +6,6 @@ from unittest.mock import Mock, patch
 from support import AppTestCase, FakeLimiter, image_bytes
 
 from lib import weather
-from lib.enums import TransactionType
 from lib.format import activity, plain_text
 from lib.models import (
     Event,
@@ -19,6 +18,7 @@ from lib.models import (
     Task,
     TaskStatus,
     Transaction,
+    TransactionType,
     User,
     UserFollow,
     UserRole,
