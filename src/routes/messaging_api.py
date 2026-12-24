@@ -2,11 +2,11 @@ from flask import request
 from sqlalchemy import and_, or_
 
 from lib import accounts, limits
+from lib.accounts import require_login
 from lib.database import commit, sql
 from lib.models import Message, User
 from lib.socket import notify
 from main import app
-from utils import require_login
 
 MESSAGE_LIMIT = 2000
 

@@ -1,49 +1,53 @@
+"""The Flask app and what it needs before a request. Importing it registers every route."""
+
 import os
 
 from flask import Flask
 
-from lib import database, files, format, google, http, storage
+from lib import database, env, files, format, google, http, pages, storage
 
-# Load environment variables outside the Workers runtime
-from utils import load_environment
-
-load_environment()
-
-# Initialize Flask app
 app = Flask(
     __name__, static_folder=None, template_folder=str(files.root() / "templates")
 )
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
-
-
-original_wsgi_app = app.wsgi_app
 
 
 def prepare(environ) -> None:
-    """Initialize Worker bindings and services before a request."""
-    from lib import env
-
+    """Sets up what depends on the Worker's bindings, which only arrive with a request."""
     # Mirror string bindings into os.environ before any handler reads them.
     env.sync(environ.get("workers.env"))
-
     if not app.config["SECRET_KEY"]:
         app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
-
     google.init(app)
 
 
-def worker_wsgi_app(environ, start_response):
+handle_request = app.wsgi_app
+
+
+def wsgi_app(environ, start_response):
     prepare(environ)
-    return original_wsgi_app(environ, start_response)
+    return handle_request(environ, start_response)
 
 
-app.wsgi_app = worker_wsgi_app
+app.wsgi_app = wsgi_app
 
-# Initialize internal systems
 http.init(app)
 format.init(app)
+pages.init(app)
 storage.init(app)
 database.init(app)
 
-# Import routes into the main module
-from routes import *
+# Each module registers its routes on `app`, so they are imported after it exists.
+from routes import (  # noqa: F401
+    admin,
+    admin_api,
+    auth,
+    chat,
+    chat_api,
+    community,
+    engagement,
+    events,
+    home,
+    messaging,
+    messaging_api,
+    profile,
+)

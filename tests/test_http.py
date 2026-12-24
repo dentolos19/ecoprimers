@@ -59,8 +59,8 @@ class ResponseTests(AppTestCase):
             with (
                 self.subTest(path=path),
                 redirect_stderr(log),
-                patch("routes.news.latest", side_effect=RuntimeError(secret)),
-                patch("routing.messaging_api.sql", None),
+                patch("routes.home.news.latest", side_effect=RuntimeError(secret)),
+                patch("routes.messaging_api.sql", None),
             ):
                 response = browser.get(path)
             self.assertEqual(response.status_code, 500)
@@ -98,7 +98,9 @@ class CrossSiteTests(AppTestCase):
                 self.assertEqual(response.status_code, status)
 
     def test_no_get_route_changes_state(self):
-        methods = {rule.endpoint: rule.methods for rule in app.url_map.iter_rules()}
+        methods = {
+            rule.endpoint: rule.methods or () for rule in app.url_map.iter_rules()
+        }
         for endpoint in (
             "logout",
             "toggle_dark_mode",

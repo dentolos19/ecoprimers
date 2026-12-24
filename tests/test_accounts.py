@@ -188,7 +188,7 @@ class GoogleTests(AppTestCase):
             "name": "A",
         } | claims
         browser = self.browser()
-        with patch("routing.auth.google") as google:
+        with patch("routes.auth.google") as google:
             google.auth.authorize_access_token.return_value = {"userinfo": profile}
             browser.get("/login/authorize")
         return browser

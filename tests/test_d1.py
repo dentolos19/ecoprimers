@@ -166,7 +166,7 @@ class D1Tests(unittest.TestCase):
             self.assertEqual(query.count(), found)
 
     def test_the_latest_message_of_each_conversation(self):
-        from routing.messaging import latest_messages
+        from routes.messaging import latest_messages
 
         self.session.add(User(id="bob", email="b@example.test", name="B", password="-"))
         self.session.flush()
@@ -180,7 +180,7 @@ class D1Tests(unittest.TestCase):
                 )
             )
         self.session.commit()
-        with patch("routing.messaging.sql", SimpleNamespace(session=self.session)):
+        with patch("routes.messaging.sql", SimpleNamespace(session=self.session)):
             latest = latest_messages("alice")
         self.assertEqual(latest["bob"].message, "newest")
         self.assertEqual(latest["bob"].sent_at, datetime(2026, 1, 2, tzinfo=UTC))

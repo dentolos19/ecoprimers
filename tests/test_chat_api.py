@@ -10,7 +10,7 @@ class ChatApiTests(AppTestCase):
     def setUp(self):
         super().setUp()
         self.generate_text = self.start(
-            patch("routing.chat_api.ai.generate_text", return_value="response")
+            patch("routes.chat_api.ai.generate_text", return_value="response")
         )
 
     def ask(self, changes=None, user: str | None = "alice", bindings=None):

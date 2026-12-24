@@ -1,8 +1,8 @@
-"""Rules for every HTTP response: security headers, caching, cross-site requests, and error pages."""
+"""Rules for every HTTP response: security headers, caching, cross-site requests, safe links, and error pages."""
 
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 
-from flask import Flask, Response, abort, render_template, request
+from flask import Flask, Response, abort, redirect, render_template, request
 from flask.sessions import SecureCookieSessionInterface
 from werkzeug.exceptions import HTTPException
 
@@ -56,6 +56,37 @@ def is_same_origin() -> bool:
     if site is not None:
         return site in {"same-origin", "none"}
     return is_own_origin(request.headers.get("Origin") or request.referrer)
+
+
+def redirect_back(fallback: str, anchor: str = ""):
+    """Returns to the page a form was sent from, at the element with the ID `anchor` when one is given."""
+    try:
+        target = urlsplit(request.referrer or "")
+    except ValueError:
+        return redirect(fallback)
+    if (
+        target.scheme not in {"http", "https"}
+        or target.netloc.lower() != request.host.lower()
+        or target.path.startswith("//")
+        or "\\" in target.path
+    ):
+        return redirect(fallback)
+    return redirect(
+        urlunsplit(
+            ("", "", target.path or "/", target.query, anchor or target.fragment)
+        )
+    )
+
+
+def is_web_url(url: object) -> bool:
+    """Checks that a URL from outside the app is an absolute HTTP or HTTPS link, never a `javascript:` URI."""
+    if not isinstance(url, str):
+        return False
+    try:
+        target = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return target.scheme.lower() in {"http", "https"} and bool(target.netloc)
 
 
 def secure_response(response: Response) -> Response:

@@ -1,7 +1,7 @@
 import unittest
 
+from lib.http import is_web_url, redirect_back
 from main import app
-from utils import is_web_url, redirect_back
 
 
 class RedirectBackTests(unittest.TestCase):

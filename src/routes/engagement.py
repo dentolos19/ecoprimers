@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import uuid
 from collections import defaultdict
 from datetime import UTC
@@ -17,14 +18,14 @@ from flask import (
 )
 from sqlalchemy import and_, exists, select
 
-from lib import accounts, ai, clock, env, limits, storage
+from lib import accounts, ai, clock, limits, storage
+from lib.accounts import require_login
 from lib.database import commit, guard, sql
 from lib.enums import TransactionType
 from lib.log import log_error
 from lib.models import Product, Task, TaskStatus, Transaction, User
 from lib.prompts import load
 from main import app
-from utils import require_login
 
 # Cloudflare's documented always-pass Turnstile secret, which every stage except production uses.
 test_secret_key = "1x0000000000000000000000000000000AA"
@@ -209,7 +210,7 @@ def redeem_reward(product_id):
 
     hostname = request.host.split(":", 1)[0]
     data = {
-        "secret": env.get("TURNSTILE_SECRET_KEY"),
+        "secret": os.environ.get("TURNSTILE_SECRET_KEY"),
         "response": turnstile_response,
     }
 

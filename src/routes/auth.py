@@ -2,11 +2,12 @@ import requests
 from flask import flash, redirect, render_template, request, session, url_for
 
 from lib import accounts, email, google, limits
+from lib.accounts import after_sign_in
 from lib.database import commit, sql
+from lib.forms import birthday_field, text_field
 from lib.log import log_error
 from lib.models import User, UserRole, now
 from main import app
-from utils import after_sign_in, birthday_field, text_field
 
 TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a minute and try again."
 EMAIL_TAKEN = "An account with this email already exists."

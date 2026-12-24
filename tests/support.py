@@ -117,5 +117,5 @@ class AppTestCase(unittest.TestCase):
             )
             self.assertEqual(response.status_code, 302)
         if bindings:
-            client.environ_base["workers.env"] = SimpleNamespace(**bindings)
+            client.environ_base["workers.env"] = SimpleNamespace(**bindings)  # ty: ignore[invalid-assignment]
         return client

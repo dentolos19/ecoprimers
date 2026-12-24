@@ -1,9 +1,9 @@
 from flask import request
 
 from lib import accounts, ai, limits
+from lib.accounts import require_login
 from lib.prompts import load
 from main import app
-from utils import require_login
 
 PROMPT_LIMIT = 2000
 # Each request resends the conversation, so only its recent part is used and paid for.

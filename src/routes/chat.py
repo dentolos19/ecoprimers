@@ -1,7 +1,7 @@
 from flask import render_template
 
+from lib.accounts import require_login
 from main import app
-from utils import require_login
 
 
 @app.route("/chat")

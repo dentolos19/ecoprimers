@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import re
 import unittest
 from datetime import UTC, datetime
@@ -13,7 +14,7 @@ from lib.ai import AIUnavailable
 from lib.clock import SINGAPORE
 from lib.enums import TransactionType
 from lib.models import Product, Task, TaskStatus, Transaction, User
-from routing.engagement import test_secret_key
+from routes.engagement import test_secret_key
 
 
 class EngagementTestCase(AppTestCase):
@@ -29,9 +30,7 @@ class RewardRedemptionTests(EngagementTestCase):
     def setUp(self):
         super().setUp()
         self.add(Product(id="item", name="Reward", points=60, stock=2))
-        self.secret = self.start(
-            patch("routing.engagement.env.get", return_value="test-secret")
-        )
+        self.start(patch.dict(os.environ, {"TURNSTILE_SECRET_KEY": "test-secret"}))
         self.answer = {
             "success": True,
             "action": "redeem-reward",
@@ -39,7 +38,7 @@ class RewardRedemptionTests(EngagementTestCase):
         }
         self.start(
             patch(
-                "routing.engagement.requests.post",
+                "routes.engagement.requests.post",
                 side_effect=lambda *args, **options: SimpleNamespace(
                     ok=True, json=lambda: self.answer
                 ),
@@ -73,7 +72,7 @@ class RewardRedemptionTests(EngagementTestCase):
     def test_test_secret_skips_action_and_hostname_checks(self):
         self.answer = {"success": True, "hostname": "example.com"}
         for secret, points in (("test-secret", 100), (test_secret_key, 40)):
-            self.secret.return_value = secret
+            os.environ["TURNSTILE_SECRET_KEY"] = secret
             self.redeem()
             self.assertEqual(self.points(), points)
 
@@ -99,7 +98,7 @@ class TaskRewardTests(EngagementTestCase):
         )
         self.analyze = self.start(
             patch(
-                "routing.engagement.ai.analyze_image",
+                "routes.engagement.ai.analyze_image",
                 return_value={"answer": True, "reasoning": "ok"},
             )
         )
@@ -146,7 +145,7 @@ class TaskRewardTests(EngagementTestCase):
             )
         )
         from main import app
-        from routing.engagement import tasks_rewarded_today
+        from routes.engagement import tasks_rewarded_today
 
         with app.app_context(), patch("lib.clock.now") as now:
             # 2026-12-23 23:59:59 SGT (still same day in Singapore)

@@ -2,7 +2,7 @@ import unittest
 from datetime import UTC, datetime
 
 import main
-from routing.admin_api import complete_months
+from routes.admin_api import complete_months
 
 
 class AdminAnalysisTests(unittest.TestCase):

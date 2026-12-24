@@ -3,11 +3,12 @@ from sqlalchemy import Row, case, desc, func, or_
 from sqlalchemy.orm import joinedload
 
 from lib import accounts
+from lib.accounts import require_login
 from lib.database import commit, contains, sql
+from lib.forms import text_field
 from lib.models import Message, User
 from lib.socket import notify
 from main import app
-from utils import require_login, text_field
 
 
 def latest_messages(user_id: str) -> dict[str, Row]:

@@ -6,9 +6,9 @@ from datetime import UTC, date, datetime
 from flask import Flask
 
 from lib.clock import local
-from utils import parse_date
+from lib.forms import parse_date
 
-# How `routing/engagement.py` starts the description of each kind of transaction.
+# How `routes/engagement.py` starts the description of each kind of transaction.
 ACTIVITIES = {
     "Points deducted by redeeming reward ": "Reward redeemed",
     "Points rewarded for verifying task: ": "Task completed",

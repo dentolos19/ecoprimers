@@ -4,7 +4,9 @@ from flask import flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import joinedload
 
 from lib import accounts, storage
+from lib.accounts import require_admin
 from lib.database import commit, contains, sql
+from lib.forms import birthday_field, parse_date, text_field
 from lib.models import (
     Base,
     Event,
@@ -16,8 +18,7 @@ from lib.models import (
     UserRole,
 )
 from main import app
-from routing.auth import EMAIL_TAKEN
-from utils import birthday_field, parse_date, require_admin, text_field
+from routes.auth import EMAIL_TAKEN
 
 NAME_LIMIT = 200
 TEXT_LIMIT = 5000

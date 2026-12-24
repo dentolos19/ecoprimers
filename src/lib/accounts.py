@@ -1,12 +1,14 @@
-"""Sessions, password reset links, and account lookups."""
+"""Sessions, password reset links, account lookups, and who may open a route."""
 
 import hashlib
 import hmac
 import re
 import secrets
 from datetime import datetime
+from functools import wraps
+from urllib.parse import urlsplit, urlunsplit
 
-from flask import abort, current_app, g, session
+from flask import abort, current_app, flash, g, redirect, request, session, url_for
 from itsdangerous import BadData, URLSafeTimedSerializer
 from sqlalchemy import func
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -149,3 +151,59 @@ def read_reset_token(token: str) -> User | None:
     if user is None or not hmac.compare_digest(str(issued_for), stamp(user)):
         return None
     return user
+
+
+# A download would leave someone on the sign-in page, so signing in never returns to one.
+DOWNLOADS = {"export_transactions"}
+
+
+def ask_to_sign_in():
+    """Sends a visitor to the sign-in page, and remembers the page they opened for `after_sign_in`."""
+    # `request.url` is percent-encoded, and only its path and query are kept, so it always stays on this site.
+    target = urlsplit(request.url)
+    page = urlunsplit(("", "", target.path, target.query, ""))
+    if (
+        request.method == "GET"
+        and request.endpoint not in DOWNLOADS
+        and len(page) <= 500
+    ):
+        session["next"] = page
+    flash("Sign in to continue.", "info")
+    return redirect(url_for("login"))
+
+
+def after_sign_in(user: User, fallback: str):
+    """Signs a user in and opens the page they first asked for, or `fallback`."""
+    # Signing in clears the session, so this is read first.
+    page = session.get("next")
+    sign_in(user)
+    return redirect(page or fallback)
+
+
+def require_login(func):
+    @wraps(func)
+    def decorator(*args, **kwargs):
+        if current_user() is None:
+            if request.path.startswith("/api/"):
+                return {"error": "Sign in to continue."}, 401
+            return ask_to_sign_in()
+
+        return func(*args, **kwargs)
+
+    return decorator
+
+
+def require_admin(func):
+    @wraps(func)
+    def decorator(*args, **kwargs):
+        if not is_admin():
+            if request.path.startswith("/api/"):
+                return {"error": "Only administrators can do this."}, 403
+            if current_user() is None:
+                return ask_to_sign_in()
+            flash("Only administrators can view this page.", "danger")
+            return redirect(url_for("home"))
+
+        return func(*args, **kwargs)
+
+    return decorator

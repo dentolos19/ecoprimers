@@ -2,11 +2,13 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import joinedload
 
 from lib import accounts
+from lib.accounts import require_login
 from lib.database import add_once, commit, sql
+from lib.forms import birthday_field, text_field
+from lib.http import redirect_back
 from lib.models import Event, EventAttendee, Post, Transaction, User, UserFollow
 from main import app
-from routing.auth import EMAIL_TAKEN
-from utils import birthday_field, redirect_back, require_login, text_field
+from routes.auth import EMAIL_TAKEN
 
 
 def find_member(user_id: str) -> User:

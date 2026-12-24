@@ -2,7 +2,10 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import joinedload, selectinload
 
 from lib import accounts, limits, storage
+from lib.accounts import require_login
 from lib.database import add_once, commit, sql
+from lib.forms import text_field
+from lib.http import redirect_back
 from lib.models import (
     Message,
     Post,
@@ -13,8 +16,7 @@ from lib.models import (
     UserFollow,
 )
 from main import app
-from routing.profile import toggle_follow_status
-from utils import redirect_back, require_login, text_field
+from routes.profile import toggle_follow_status
 
 # D1 binds at most 100 parameters per statement, and the related rows load with one per post.
 POSTS_PER_PAGE = 30

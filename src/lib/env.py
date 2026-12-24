@@ -1,3 +1,5 @@
+"""The Worker's environment: string bindings mirrored into `os.environ`, and the other bindings."""
+
 import os
 from typing import Any
 
@@ -20,10 +22,6 @@ VARIABLES = (
     "TURNSTILE_SECRET_KEY",
     "TURNSTILE_SITE_KEY",
 )
-
-
-def get(name: str, default: str | None = None) -> str | None:
-    return os.environ.get(name, default)
 
 
 def binding(name: str) -> Any:

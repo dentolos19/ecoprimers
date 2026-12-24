@@ -4,11 +4,11 @@ from typing import Any
 from sqlalchemy import func
 
 from lib import accounts, ai, clock, limits
+from lib.accounts import require_admin
 from lib.database import sql
 from lib.models import Event, EventAttendee, Post, Product, Transaction, User
 from lib.prompts import load
 from main import app
-from utils import require_admin
 
 
 def complete_months(

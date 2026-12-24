@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 import requests
 
 from lib.clock import local
+from lib.http import is_web_url
 from lib.log import log_error
-from utils import is_web_url
 
 URL = "https://newsapi.org/v2/everything"
 QUERY = {

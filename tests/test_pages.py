@@ -82,7 +82,7 @@ class PageTests(AppTestCase):
         }
         browser = self.browser("admin")
         for rule in app.url_map.iter_rules():
-            if "GET" not in rule.methods or rule.endpoint in skipped:
+            if "GET" not in (rule.methods or ()) or rule.endpoint in skipped:
                 continue
             url = self.url(rule)
             if rule.rule.startswith("/event/"):
@@ -151,7 +151,7 @@ class PageTests(AppTestCase):
         }
         visitor, member = self.browser(), self.browser("alice")
         for rule in app.url_map.iter_rules():
-            if "GET" not in rule.methods or rule.endpoint in public:
+            if "GET" not in (rule.methods or ()) or rule.endpoint in public:
                 continue
             admin = rule.rule.startswith("/admin") or "analysis" in rule.rule
             clients = [visitor, member] if admin else [visitor]
