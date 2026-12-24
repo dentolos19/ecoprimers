@@ -48,7 +48,7 @@ The leaf, with two opposite corners rounded, marks living things: photos, member
 - From 992px, the top bar links to every section. Below that, a tab bar in the dock holds Home, Tasks, Events, Community, and Messages, and the account menu holds the rest.
 - The dock ends with a slim notice that the app is a concept, not for use in real situations. It shows on every page.
 - Content is at most 80rem wide, in line with the top bar. Forms and feeds use `page-narrow`.
-- Admin pages extend [`admin/base.html`](src/templates/admin/base.html), which adds a labeled sidebar that becomes a scrolling row on small screens.
+- Admin pages extend [`admin/base.html`](src/templates/admin/base.html), which adds a labeled sidebar. Below 992px it becomes one row, and on phones two rows of three, so every link stays in view.
 
 ## Components
 
@@ -58,7 +58,7 @@ Shared partials and macros live in [`src/templates/components/`](src/templates/c
 - `forms.html`: `field`, `password`, `area`, `image`, and `actions`. `auth.html` holds the sign-in layout, and `admin.html` the admin lists.
 - Lists are `rows` of `row-item`, and pictures with an action are a `tile-grid` of `tile`. The heading's `stretched-link` makes the whole row or tile clickable.
 - Buttons are `btn-primary` for the main action, `btn-secondary` for the rest, `btn-quiet` for icons inside a row, and `btn-danger` only where something is deleted. `btn-danger-quiet` leads to a deletion.
-- Flash messages render as toasts. They close after six seconds, except for problems. Client code creates the same toasts with [`toast.ts`](src/client/toast.ts).
+- Flash messages render as toasts. They close after six seconds, except for problems. The sign-in pages show them above the form instead, by setting `messages_in_page`. Client code creates the same toasts with [`toast.ts`](src/client/toast.ts).
 - A form with `data-confirm`, `data-confirm-title`, and `data-confirm-action` asks in the shared dialog before it is submitted. Use it for every destructive action; admin deletions ask for the item's name on their own page instead.
 - Submitting a form disables its button and shows a spinner, both from [`base.ts`](src/client/base.ts). Set `data-pending-label` to also change its text.
 - Every chart has a table with the same numbers.
@@ -69,5 +69,6 @@ Shared partials and macros live in [`src/templates/components/`](src/templates/c
 - Every field has a visible label. Icon-only buttons have an `aria-label`, and decorative images an empty `alt`.
 - Controls are at least 44px tall, focus is always visible, and text meets WCAG AA contrast in both themes. Pages fit a 320px screen.
 - Lists and feeds have an empty state, and data loaded by scripts has loading and error states with Try Again.
+- A member's or administrator's list of transactions shows what the points were for as the heading and what happened beside the date, both from the `activity` filter.
 - Dates read like Sat, 1 Mar 2025, and recent times like 2 h ago. The filters are in [`lib/format.py`](src/lib/format.py).
 - Headings, labels, and buttons use Title Case; full sentences end with a period. Use Sign In, Sign Up, Sign Out, Save Changes, Delete, Cancel, and Try Again.

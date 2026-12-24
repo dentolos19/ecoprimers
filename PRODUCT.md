@@ -11,7 +11,7 @@ Eco Primers encourages sustainable, eco-friendly habits by rewarding people for 
 
 ## Core Features
 
-- **Accounts**: Email sign-up and sign-in, Google sign-in, password reset with a link sent by email through Resend, and editable profiles with followers. Only the owner sees their email address and birthday.
+- **Accounts**: Email sign-up and sign-in, Google sign-in, a return to the page a visitor asked for once they sign in, password reset with a link sent by email through Resend, and editable profiles with followers. Only the owner sees their email address and birthday.
 - **Home**: Visitors see how points work. Members see their points, the next reward, today's tasks, and their events.
 - **Events**: Browse upcoming and past events, view details, sign up, and withdraw. Sign-up closes when the event's date has passed in UTC.
 - **Tasks and points**: Members submit a photo for a task, an AI model checks it against the task's criteria, and approved tasks award points. Each task rewards a member once a day, counted in Singapore time (UTC+8), and each photo earns points once, whoever sends it.
