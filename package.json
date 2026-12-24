@@ -3,18 +3,18 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "dompurify": "^3.5.0",
-    "marked": "^18.3.0"
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.2"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
     "@alchemy.run/infisical": "2.0.0-beta.88",
-    "@effect/platform-bun": "~4.2.0",
-    "@effect/platform-node": "~4.2.0",
+    "@effect/platform-bun": "~4.2.1",
+    "@effect/platform-node": "~4.2.1",
     "@types/bootstrap": "^5.2.11",
     "@types/bun": "^1.4.5",
     "alchemy": "2.0.0-beta.88",
     "chart.js": "4.4.7",
-    "effect": "~4.2.0"
+    "effect": "~4.2.1"
   }
 }
