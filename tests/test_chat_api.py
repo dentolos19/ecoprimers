@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from support import AppTestCase, FakeLimiter, limiters
+from helpers.app import AppTestCase, FakeLimiter, limiters
 
 from lib.ai import AIUnavailable
 

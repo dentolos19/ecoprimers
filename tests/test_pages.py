@@ -3,7 +3,7 @@ import unittest
 from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
-from support import AppTestCase, FakeLimiter, image_bytes
+from helpers.app import AppTestCase, FakeLimiter, image_bytes
 
 from lib import weather
 from lib.format import activity, plain_text

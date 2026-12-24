@@ -2,7 +2,7 @@ import unittest
 from datetime import UTC, datetime
 from unittest.mock import patch
 
-from support import AppTestCase, FakeLimiter, limiters
+from helpers.app import AppTestCase, FakeLimiter, limiters
 
 from lib import socket
 from lib.models import Message, Rooms, User

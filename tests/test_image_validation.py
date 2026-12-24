@@ -12,9 +12,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from helpers.app import AppTestCase, image_bytes
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
-from support import AppTestCase, image_bytes
 from werkzeug.datastructures import FileStorage
 
 from lib import storage

@@ -6,7 +6,7 @@ from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
-from support import AppTestCase
+from helpers.app import AppTestCase
 
 from lib.http import SECURITY_HEADERS
 from main import app

@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from helpers.app import AppTestCase, FakeLimiter, image_bytes, limiters
 from sqlalchemy.exc import OperationalError
-from support import AppTestCase, FakeLimiter, image_bytes, limiters
 
 from lib.ai import AIUnavailable
 from lib.clock import SINGAPORE

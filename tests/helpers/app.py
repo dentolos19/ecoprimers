@@ -4,15 +4,17 @@ import io
 import sys
 import unittest
 from types import ModuleType, SimpleNamespace
+from typing import Any
 from unittest.mock import PropertyMock, patch
 
 import requests
 from PIL import Image
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session
 from werkzeug.security import generate_password_hash
 
 from lib import news, weather
-from lib.database import Database, sqlite_engine
+from lib.database import Database
 from lib.models import Base, User, UserRole
 from main import app
 
@@ -26,6 +28,17 @@ def image_bytes(image_format: str = "PNG", color: str = "black") -> bytes:
     data = io.BytesIO()
     Image.new("RGB", (1, 1), color).save(data, format=image_format)
     return data.getvalue()
+
+
+def sqlite_engine() -> Engine:
+    """Creates a SQLite engine that enforces foreign keys, as D1 does."""
+    engine = create_engine("sqlite://")
+
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(connection: Any, record: Any) -> None:
+        connection.execute("PRAGMA foreign_keys = ON")
+
+    return engine
 
 
 class FakeLimiter:

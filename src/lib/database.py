@@ -1,4 +1,4 @@
-"""Request-scoped SQLAlchemy sessions on D1 in the Worker and on SQLite elsewhere."""
+"""Request-scoped SQLAlchemy sessions on D1, and the writes that need more than a session."""
 
 import uuid
 from typing import Any
@@ -9,7 +9,6 @@ from sqlalchemy import (
     Engine,
     case,
     create_engine,
-    event,
     exists,
     func,
     insert,
@@ -48,17 +47,6 @@ class Database:
 sql = Database()
 
 
-def sqlite_engine(url: str = "sqlite://") -> Engine:
-    """Creates a SQLite engine that enforces foreign keys, as D1 does."""
-    engine = create_engine(url)
-
-    @event.listens_for(engine, "connect")
-    def enable_foreign_keys(connection: Any, record: Any) -> None:
-        connection.execute("PRAGMA foreign_keys = ON")
-
-    return engine
-
-
 def commit(event: str, **ids: object) -> bool:
     """Commits the request's writes. On failure, logs `event`, discards the writes, and returns `False`."""
     try:
@@ -74,8 +62,8 @@ def guard(session: Session, condition: ColumnElement[bool]) -> None:
     """Fails the commit unless `condition` holds when the session's writes are applied.
 
     The statement selects `json('guard failed')` when the condition is false, which SQLite rejects as malformed JSON.
-    On D1 the check runs first in the commit's batch, so it sees the same rows as the writes after it. On SQLite it
-    runs at once, inside the open transaction.
+    On D1 the check runs first in the commit's batch, so it sees the same rows as the writes after it. On the
+    tests' SQLite it runs at once, inside the open transaction.
     """
     # Core execution, unlike `Session.execute`, neither autoflushes nor expects the rows a deferred statement lacks.
     if session.autoflush:

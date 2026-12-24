@@ -1,7 +1,7 @@
 import io
 import unittest
 
-from support import AppTestCase, FakeLimiter, limiters
+from helpers.app import AppTestCase, FakeLimiter, limiters
 
 from lib.database import add_once
 from lib.models import Post, PostComment, PostLike, PostSaved, User, UserFollow

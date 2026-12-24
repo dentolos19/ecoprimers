@@ -2,7 +2,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from support import PASSWORD, AppTestCase, FakeLimiter, limiters
+from helpers.app import PASSWORD, AppTestCase, FakeLimiter, limiters
 
 from lib import accounts
 from lib.models import User, now

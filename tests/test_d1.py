@@ -6,6 +6,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
+from helpers.app import sqlite_engine
 from sqlalchemy import create_engine, exc, literal, select
 from sqlalchemy.orm import Session
 
@@ -201,8 +202,6 @@ class D1Tests(unittest.TestCase):
 
 class GuardTests(unittest.TestCase):
     def test_sqlite_checks_at_once(self):
-        from lib.database import sqlite_engine
-
         engine = sqlite_engine()
         with Session(engine) as session:
             guard(session, literal(1) > 0)

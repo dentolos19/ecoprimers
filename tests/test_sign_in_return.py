@@ -1,6 +1,6 @@
 import unittest
 
-from support import PASSWORD, AppTestCase
+from helpers.app import PASSWORD, AppTestCase
 
 from lib.models import Event, Post, Task
 
