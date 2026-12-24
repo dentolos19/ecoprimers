@@ -11,7 +11,9 @@ ICONS = {
     "apple-touch-icon.png",
     "favicon.ico",
     "icon-192.png",
+    "icon-maskable.png",
     "icon.png",
+    "icon.svg",
     "site.webmanifest",
 }
 SITE_URL = "https://ecoprimers.dennise.me"
