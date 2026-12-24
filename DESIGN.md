@@ -4,30 +4,21 @@ Eco Primers looks like a garden club, not a dashboard: forest and leaf greens, f
 
 ## Framework
 
-- Pages are server-rendered Jinja templates in [`src/templates/`](src/templates/), all extending [`base.html`](src/templates/base.html).
-- Bootstrap 5.3 provides the components and utilities, loaded from a CDN with Bootstrap Icons. Do not add a second icon set.
-- Client behavior lives in TypeScript under [`src/client/`](src/client/), bundled by Bun into `public/static/js/`. Chart.js renders charts, and Marked with DOMPurify renders Markdown in chat, messages, and dashboard recommendations.
+- Pages are server-rendered Jinja templates that extend [`base.html`](src/templates/base.html), with Bootstrap 5.3 and Bootstrap Icons from a CDN. Do not add a second icon set.
+- Chart.js renders charts, and Marked with DOMPurify renders Markdown in chat, messages, and dashboard recommendations.
 - Forms and links work without the scripts, except the captcha, messages, and Eco Bot. A script only makes them quicker, such as a like that updates in place.
 
 ## Styling
 
-Custom styles live in [`public/static/css/`](public/static/css/).
-
-- `theme.css` holds the tokens and applies them to Bootstrap. Change a color, font, or radius there, never in a page.
-- `base.css` holds the app shell and the shared components.
-- `home.css` and `conversation.css` hold what only the home page, or messages and Eco Bot, use.
+[`theme.css`](public/static/css/theme.css) holds the tokens and applies them to Bootstrap. Change a color, font, or radius there, never in a page.
 
 ### Colors
 
-| Token          | Light     | Dark      | Use                                                   |
-| -------------- | --------- | --------- | ----------------------------------------------------- |
-| `--page`       | `#f4f7f1` | `#0e1712` | Page background                                       |
-| `--surface`    | `#ffffff` | `#15211a` | Cards, fields, and bars                               |
-| `--forest`     | `#123d29` | `#17301f` | The hero and the points balance, always with white    |
-| `--leaf-color` | `#1f7a45` | `#a4d65e` | Primary buttons, icons, and the current page          |
-| `--lime`       | `#a4d65e` | `#a4d65e` | Points and buttons on `--forest`; never text on white |
-
-Charts use `--chart-earned` and `--chart-redeemed`, a pair that stays apart for color-blind readers in both themes.
+- `--page` is the background, and `--surface` marks cards, fields, and bars.
+- `--forest` marks the hero and the points balance, always with white text.
+- `--leaf-color` marks primary buttons, icons, and the current page.
+- `--lime` marks points and buttons on `--forest`. Never use it for text on white.
+- `--chart-earned` and `--chart-redeemed` stay apart for color-blind readers in both themes.
 
 ### Type
 
@@ -52,15 +43,12 @@ The leaf, with two opposite corners rounded, marks living things: photos, member
 
 ## Components
 
-Shared partials and macros live in [`src/templates/components/`](src/templates/components/).
-
-- `ui.html`: `icon`, `avatar`, `points`, `photo`, `day`, `empty`, `balance`, and `event_row`. Always show points with `points` and a missing photo with `photo`.
-- `forms.html`: `field`, `password`, `area`, `image`, and `actions`. `auth.html` holds the sign-in layout, and `admin.html` the admin lists.
+- Build pages from the macros in [`src/templates/components/`](src/templates/components/). Always show points with `points` and a photo, or a missing one, with `photo`.
 - Lists are `rows` of `row-item`, and pictures with an action are a `tile-grid` of `tile`. The heading's `stretched-link` makes the whole row or tile clickable.
 - Buttons are `btn-primary` for the main action, `btn-secondary` for the rest, `btn-quiet` for icons inside a row, and `btn-danger` only where something is deleted. `btn-danger-quiet` leads to a deletion.
-- Flash messages render as toasts. They close after six seconds, except for problems. The sign-in pages show them above the form instead, by setting `messages_in_page`. Client code creates the same toasts with [`toast.ts`](src/client/toast.ts).
+- Flash messages render as toasts. They close after six seconds, except for problems. The sign-in pages show them above the form instead, by setting `messages_in_page`. Scripts show the same toasts with [`toast.ts`](src/client/toast.ts).
 - A form with `data-confirm`, `data-confirm-title`, and `data-confirm-action` asks in the shared dialog before it is submitted. Use it for every destructive action; admin deletions ask for the item's name on their own page instead.
-- Submitting a form disables its button and shows a spinner, both from [`base.ts`](src/client/base.ts). Set `data-pending-label` to also change its text.
+- Submitting a form disables its button and shows a spinner. Set `data-pending-label` to also change its text.
 - Every chart has a table with the same numbers.
 
 ## Conventions

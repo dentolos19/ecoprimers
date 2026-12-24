@@ -44,13 +44,13 @@ It is a server-rendered Flask app with small TypeScript client scripts, deployed
    just setup
    ```
 
-2. Connect Alchemy to the `ecoprimers` project in Infisical. Without Infisical access, copy `.env.template` to `.env` and fill in the keys instead.
+2. Connect Alchemy to the `ecoprimers` project in Infisical. Without Infisical access, copy `.env.template` to `.env` and fill in your own or the owner's secrets.
 
    ```sh
    bunx alchemy profile edit --add Infisical
    ```
 
-3. Start the app and open `http://localhost:3000`. D1, R2, and the Durable Object all run on this machine.
+3. Start the app and open `http://localhost:3000`.
 
    ```sh
    just start
