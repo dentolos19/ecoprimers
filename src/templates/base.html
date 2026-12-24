@@ -3,13 +3,37 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{% block title %}{% endblock %}{{ " - Eco Primers" if self.title() | trim else "Eco Primers" }}</title>
-    <meta
-      name="description"
-      content="Eco Primers rewards sustainable habits with green events, tasks, and a community that shares its progress."
-    />
+    {% set title %}{% block title %}{% endblock %}{% endset %} {% set title = title | striptags %} {% set title = title
+    ~ " | Eco Primers" if title else "Eco Primers: Rewards for Greener Habits" %} {% set description %}{% block
+    description %}Eco Primers rewards sustainable habits with green events, tasks, and a community that shares its
+    progress.{% endblock %}{% endset %} {% set description = description | striptags %}
+    <title>{{ title }}</title>
+    <meta name="description" content="{{ description }}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Eco Primers" />
+    <meta property="og:title" content="{{ title }}" />
+    <meta property="og:description" content="{{ description }}" />
+    <meta property="og:image" content="{{ site_url }}/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Eco Primers: Do one green thing today" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {% if is_public_page %}
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta property="og:url" content="{{ site_url }}{{ request.path }}" />
+    <link rel="canonical" href="{{ site_url }}{{ request.path }}" />
+    {% else %}
+    <meta name="robots" content="noindex" />
+    {% endif %} {% if request.path == "/" %}
+    <script type="application/ld+json">
+      {{ {"@context": "https://schema.org", "@type": "WebSite", "name": "Eco Primers", "description": description, "url": site_url ~ "/"} | tojson }}
+    </script>
+    {% endif %}
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" type="image/png" href="{{ static('icon.png') }}" />
+    <link rel="icon" href="{{ static('favicon.ico') }}" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ static('icon-192.png') }}" />
+    <link rel="apple-touch-icon" href="{{ static('apple-touch-icon.png') }}" />
+    <link rel="manifest" href="{{ static('site.webmanifest') }}" />
 
     {% if dark_mode is none %}
     <!-- Follows the system theme until the user picks one. Runs before the page paints, so it never flashes. -->

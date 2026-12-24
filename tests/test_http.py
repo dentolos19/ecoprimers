@@ -47,7 +47,9 @@ class ResponseTests(AppTestCase):
             text = path.read_text()
             for match in re.finditer(r"<script([^>]*)>", text):
                 attrs = match.group(1)
-                if "src=" in attrs or 'type="application/json"' in attrs:
+                if "src=" in attrs or re.search(
+                    r'type="application/(ld\+)?json"', attrs
+                ):
                     continue
                 self.fail(f"Inline executable <script> found in {path.name}: {attrs!r}")
 

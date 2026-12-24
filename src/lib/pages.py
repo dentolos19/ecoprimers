@@ -3,20 +3,33 @@
 import os
 from typing import Any
 
-from flask import Flask, session
+from flask import Flask, request, session
 
 from lib import accounts, clock
 
+ICONS = {
+    "apple-touch-icon.png",
+    "favicon.ico",
+    "icon-192.png",
+    "icon.png",
+    "site.webmanifest",
+}
+SITE_URL = "https://ecoprimers.dennise.me"
+# Pages that search engines may list, which anyone can open without an account. `public/sitemap.xml` lists them too.
+PUBLIC_PAGES = {"/", "/news"}
+
 
 def static(path: str) -> str:
-    """Returns the address of a file in `public`. All of them are in its `static` folder except the icon."""
-    return f"/{path}" if path == "icon.png" else f"/static/{path}"
+    """Returns the address of a file in `public`. All of them are in its `static` folder except the icons."""
+    return f"/{path}" if path in ICONS else f"/static/{path}"
 
 
 def page_values() -> dict[str, Any]:
     user = accounts.current_user()
     return {
         "static": static,
+        "site_url": SITE_URL,
+        "is_public_page": request.path in PUBLIC_PAGES,
         "turnstile_site_key": os.environ.get("TURNSTILE_SITE_KEY", ""),
         "password_rule": accounts.PASSWORD_RULE,
         "current_date": clock.today().isoformat(),
