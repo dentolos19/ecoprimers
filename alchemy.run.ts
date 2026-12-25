@@ -73,7 +73,7 @@ export const App = Effect.gen(function* () {
   // Production gets its own widget, whose keys never leave Cloudflare and Alchemy's encrypted state. The widget
   // covers subdomains, so it only lists the app's domain.
   const turnstile = production
-    ? yield* Cloudflare.Turnstile.Widget("Turnstile", { name: name("turnstile"), domains: [domain], mode: "managed" })
+    ? yield* Cloudflare.Turnstile.Widget("Turnstile", { name: name(), domains: [domain], mode: "managed" })
     : undefined;
   const namespace = production ? rateLimitNamespaces.production : rateLimitNamespaces.other;
   const database = yield* Database;
