@@ -111,6 +111,7 @@ def error_response(status: int, message: str):
 
 def init(app: Flask) -> None:
     app.config["MAX_CONTENT_LENGTH"] = MAX_REQUEST_BYTES
+    app.config["SESSION_COOKIE_NAME"] = "ecoprimers.session"
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.session_interface = SessionInterface()
     app.after_request(secure_response)

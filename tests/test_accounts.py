@@ -24,6 +24,7 @@ class SessionTests(AppTestCase):
                     data={"email": "alice@example.test", "password": PASSWORD},
                 )
                 cookie = response.headers["Set-Cookie"]
+                self.assertTrue(cookie.startswith("ecoprimers.session="))
                 self.assertIn("HttpOnly", cookie)
                 self.assertIn("SameSite=Lax", cookie)
                 self.assertEqual("Secure" in cookie, secure)
