@@ -28,11 +28,9 @@ const turnstileTestSecretKey = "1x0000000000000000000000000000000AA";
 const rateLimitNamespaces = { production: 1400, other: 1410 };
 
 /**
- * Derives every resource name from `workerName`: the app Worker is `ecoprimers-app`, and the database and bucket
- * `ecoprimers`. Every stage other than production appends its own name, so `ecoprimers-app` becomes
- * `ecoprimers-app-staging`. Names only allow lowercase letters, digits, and hyphens, so `dev_dennise` becomes
- * `dev-dennise`. The Worker deployed before Alchemy keeps the bare `ecoprimers` name and is never adopted; see decision
- * 0003.
+ * Derives every resource name from `workerName`: the app Worker, database, and bucket are `ecoprimers`. Every other
+ * stage appends its own name, so `ecoprimers` becomes `ecoprimers-staging`. Names only allow lowercase letters, digits,
+ * and hyphens, so `dev_dennise` becomes `dev-dennise`.
  */
 const names = Effect.gen(function* () {
   const { stage } = yield* Stack;
@@ -81,7 +79,7 @@ export const App = Effect.gen(function* () {
   const database = yield* Database;
   const bucket = yield* Bucket;
   return yield* Cloudflare.Worker("App", {
-    name: name("app"),
+    name: name(),
     // A Python Worker: Alchemy uploads the `.py` files under `src/` and the packages `just build` vendors into
     // `src/python_modules`. See decision 0003.
     main: "./src/worker.py",

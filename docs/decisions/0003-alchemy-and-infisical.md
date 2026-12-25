@@ -31,6 +31,7 @@ Application secrets live in the `ecoprimers` Infisical project, `prod` for produ
 - Losing `ALCHEMY_PASSWORD` loses access to the secrets stored in state.
 - The cutover deployed `ecoprimers-app` on `workers.dev` first, then moved the custom domain to it with the Workers domains API and `override_existing_origin`, with no failed requests. The old `ecoprimers` Worker, with its `Room` Durable Objects, which held no data, was then deleted, and Neon retired the same day, so there is no rollback to the Wrangler release.
 - The app secrets in the GitHub `Production` environment became unused at the cutover and were removed.
+- On December 25, 2026, the production Worker was renamed in place from `ecoprimers-app` to `ecoprimers`, because the app's main resources share its plain name. Cloudflare kept the Worker's ID, domains, and data. Mentions of `ecoprimers-app` in earlier text use the old name.
 
 ### References
 
