@@ -13,7 +13,7 @@ Infisical held `OPENROUTER_REFERER`, `OPENROUTER_TITLE`, `RESEND_FROM_EMAIL`, an
 
 - `OPENROUTER_REFERER` is `https://ecoprimers.dennise.me` in `production` and the Worker's own URL elsewhere: the `workers.dev` URL when deployed and the local server under `alchemy dev`.
 - `OPENROUTER_TITLE` and `RESEND_FROM_NAME` are `Eco Primers` in `production`, `Eco Primers (Development)` under `alchemy dev`, and `Eco Primers (Preview)` on any other deployed stage.
-- `RESEND_FROM_EMAIL` is always `apps@dennise.me`.
+- `RESEND_FROM_EMAIL` is always `app@dennise.me`.
 
 API keys, `SECRET_KEY`, and the model name stay in Infisical.
 

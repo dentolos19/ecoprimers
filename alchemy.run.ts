@@ -17,7 +17,7 @@ const infisicalProject = "ecoprimers";
 const domain = "ecoprimers.dennise.me";
 const title = "Eco Primers";
 // The address the app sends email from.
-const senderEmail = "apps@dennise.me";
+const senderEmail = "app@dennise.me";
 
 // Cloudflare's documented Turnstile test keys: the widget always passes and works on any hostname. Every stage other
 // than production uses them, so `alchemy dev` and test stages need no real widget.
