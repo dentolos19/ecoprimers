@@ -7,9 +7,7 @@ dotenv_file := if environment == "" { ".env" } else { ".env." + environment }
 stage := if environment == "" { "production" } else { environment }
 client := "src/client/base.ts src/client/chat.ts src/client/community.ts src/client/dashboard.ts src/client/messages.ts src/client/rewards.ts src/client/theme.ts src/client/transaction-dashboard.ts"
 
-setup: install build
-
-install:
+setup: && build
     bun install --frozen-lockfile
     uv sync --frozen
 
@@ -52,10 +50,10 @@ secure:
 plan *args: build
     bun x alchemy plan --stage {{ quote(stage) }} {{ args }}
 
-drift *args: install build
+drift *args: setup
     bun x alchemy drift --stage {{ quote(stage) }} --no-input {{ args }}
 
-deploy *args: install build
+deploy *args: setup
     bun x alchemy deploy --stage {{ quote(stage) }} {{ args }}
 
 destroy *args:
