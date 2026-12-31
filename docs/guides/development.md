@@ -4,6 +4,16 @@
 
 Restart `just start` after changing Python dependencies, or when an edit does not reload.
 
+## Secrets
+
+Connect Alchemy to Infisical once.
+
+```sh
+bunx alchemy profile edit --add Infisical
+```
+
+Without Infisical access, copy [`.env.template`](../../.env.template) to `.env` and fill in your own keys, or ask the owner for them.
+
 ## Python Worker
 
 The Worker runs on Pyodide, so its packages come from the Pyodide wheel index. Every `just` recipe that builds runs [`scripts/vendor.py`](../../scripts/vendor.py), which puts them into `src/python_modules` with the [Pillow backports](#pillow-backports) applied. See [0003](../decisions/0003-alchemy-and-infisical.md).

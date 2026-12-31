@@ -1,70 +1,48 @@
-<img alt="Eco Primers" src="banner.png">
+<img alt="Eco Primers" src="docs/banner.png">
+
+[![Website: ecoprimers.dennise.me](https://img.shields.io/badge/Website-ecoprimers.dennise.me-5fa845?style=flat-square)](https://ecoprimers.dennise.me)
 
 ---
 
-Eco Primers is a gamified sustainability community that rewards people for eco-friendly habits. Members join green events, complete tasks verified by AI from a photo, earn points to redeem for rewards, and share their progress with each other.
+Eco Primers is a sustainability community that rewards greener habits. Members join events, complete tasks, and earn points to redeem for rewards.
 
-It is a server-rendered Flask app with small TypeScript client scripts, deployed as a Cloudflare Python Worker with D1 for data and R2 for uploads.
+> [!NOTE]
+> This is a concept project and is not for use in real situations.
+
+<img alt="The Eco Primers home page" src="docs/demo.png">
 
 ## Features
 
-- **Events**: Browse green events, sign up, and withdraw.
-- **Tasks**: Submit a photo for a task and earn points when an AI model approves it.
-- **Rewards**: Redeem points for reward products and export point transactions to Excel.
-- **Community**: Post, comment, like, save, and follow other members.
-- **Messaging**: Send direct messages with real-time delivery over WebSockets.
-- **Chatbot**: Ask an AI assistant for sustainability tips.
-- **Administration**: Manage users, events, tasks, products, and transactions with engagement analytics.
+- **Events**: Find green events and sign up.
+- **Tasks**: Submit a photo, checked by AI, to earn points.
+- **Rewards**: Redeem points for products.
+- **Community**: Post, comment, and follow other members.
+- **Messaging**: Chat with members in real time.
+- **Chatbot**: Ask for sustainability tips.
 
-## Tech Stack
+## Development
 
-- [Flask](https://flask.palletsprojects.com) for routing and server-rendered Jinja templates.
-- [Bootstrap](https://getbootstrap.com) for layout, components, and theming.
-- [SQLAlchemy](https://www.sqlalchemy.org) for the data models, on [Cloudflare D1](https://developers.cloudflare.com/d1).
-- [Cloudflare Workers](https://developers.cloudflare.com/workers) for hosting, with [R2](https://developers.cloudflare.com/r2) for uploads and a Durable Object for real-time messaging.
-- [Alchemy](https://alchemy.run) for deploying the Cloudflare resources, and [Infisical](https://infisical.com) for secrets.
-- [OpenRouter](https://openrouter.ai) for task verification, the chatbot, and admin recommendations.
-- [Bun](https://bun.sh) for bundling, linting, formatting, and type-checking the TypeScript client.
-- [uv](https://docs.astral.sh/uv), [Ruff](https://docs.astral.sh/ruff), and [ty](https://docs.astral.sh/ty) for Python dependencies, linting, formatting, and type checking.
-
-## Getting Started
-
-### Prerequisites
+You need:
 
 - [Bun](https://bun.sh) 1.5 or newer
 - [uv](https://docs.astral.sh/uv) with Python 3.12 or newer
 - [Just](https://just.systems)
-- [Docker](https://www.docker.com), only for `just secure`
 
-### Setup
+```sh
+just setup
+just start
+```
 
-1. Install dependencies and build the client and Worker packages.
+Then open http://localhost:3000.
 
-   ```sh
-   just setup
-   ```
-
-2. Connect Alchemy to the `ecoprimers` project in Infisical. Without Infisical access, copy `.env.template` to `.env` and fill in your own or the owner's secrets.
-
-   ```sh
-   bunx alchemy profile edit --add Infisical
-   ```
-
-3. Start the app and open `http://localhost:3000`.
-
-   ```sh
-   just start
-   ```
+Secrets come from Infisical or a `.env` file. Set them up first by following [Local Development](docs/guides/development.md).
 
 ## Documentation
 
-- [Agent Instructions](AGENTS.md)
-- [Product Specifications](PRODUCT.md)
-- [Design System](DESIGN.md)
-- [Documentation Guidelines](docs/README.md)
 - [Local Development](docs/guides/development.md)
 - [Deployment](docs/guides/deployment.md)
 - [Security Checks](docs/guides/security-checks.md)
+- [Agent Instructions](AGENTS.md)
 
 ## License
 
