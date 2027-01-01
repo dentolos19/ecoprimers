@@ -16,3 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = ["alembic", "pyodide-py", "ruff", "ty", "workers-runtime-sdk"]
+
+[tool.uv.audit]
+# Only affects `ImageMath`, which this project never uses.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]

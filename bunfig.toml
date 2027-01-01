@@ -1,3 +1,5 @@
+env = false
+
 [fmt]
 ignorePatterns = ["src/templates/**"]
 sortImports = true

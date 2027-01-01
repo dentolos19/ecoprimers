@@ -1,6 +1,6 @@
 # Local Development
 
-`just start` runs the Worker, D1, R2, and the `Room` Durable Object on this machine and creates nothing in Cloudflare. It reads secrets from Infisical's `dev` environment, or from `.env` when one exists. Delete `.alchemy/` to start again with only the demo content from [`scripts/seed.sql`](../../scripts/seed.sql).
+`just start` runs the Worker, D1, R2, and the `Room` Durable Object on this machine and creates nothing in Cloudflare. It reads secrets from Infisical's `dev` environment. A local `.env` overrides the values it lists. Delete `.alchemy/` to start again with only the demo content from [`scripts/seed.sql`](../../scripts/seed.sql).
 
 Restart `just start` after changing Python dependencies, or when an edit does not reload.
 
@@ -12,7 +12,7 @@ Connect Alchemy to Infisical once.
 bunx alchemy profile edit --add Infisical
 ```
 
-Without Infisical access, copy [`.env.template`](../../.env.template) to `.env` and fill in your own keys, or ask the owner for them.
+To try another value, set only that one in `.env`. Without Infisical access, copy [`.env.template`](../../.env.template) to `.env` and fill in your own keys, or ask the owner for them. Production never reads `.env`.
 
 ## Python Worker
 
