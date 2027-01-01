@@ -5,7 +5,7 @@ from typing import Any
 
 from flask import Flask, request, session
 
-from lib import accounts, clock
+from lib import accounts, clock, google
 
 ICONS = {
     "apple-touch-icon.png",
@@ -33,6 +33,7 @@ def page_values() -> dict[str, Any]:
         "site_url": SITE_URL,
         "is_public_page": request.path in PUBLIC_PAGES,
         "turnstile_site_key": os.environ.get("TURNSTILE_SITE_KEY", ""),
+        "has_google": google.is_enabled(),
         "password_rule": accounts.PASSWORD_RULE,
         "current_date": clock.today().isoformat(),
         "is_logged_in": user is not None,

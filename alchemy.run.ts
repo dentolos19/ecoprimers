@@ -104,8 +104,9 @@ export const App = Effect.gen(function* () {
       issues: { enabled: true },
     },
     env: {
-      GOOGLE_CLIENT_ID: secret("GOOGLE_CLIENT_ID"),
-      GOOGLE_CLIENT_SECRET: secret("GOOGLE_CLIENT_SECRET"),
+      // Google sign-in is off in local development, because its project is in production.
+      GOOGLE_CLIENT_ID: development ? "" : secret("GOOGLE_CLIENT_ID"),
+      GOOGLE_CLIENT_SECRET: development ? "" : secret("GOOGLE_CLIENT_SECRET"),
       NEWS_API_KEY: secret("NEWS_API_KEY"),
       OPENROUTER_API_KEY: secret("OPENROUTER_API_KEY"),
       OPENROUTER_MODEL: secret("OPENROUTER_MODEL"),

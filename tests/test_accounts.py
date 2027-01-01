@@ -224,6 +224,16 @@ class GoogleTests(AppTestCase):
             self.assertFalse(accounts.verify_password(user, user.password))
         self.assertIsNotNone(user.email_verified_at)
 
+    def test_is_only_offered_with_its_keys(self):
+        for key, offered in (("", False), ("client", True)):
+            with patch.dict("os.environ", GOOGLE_CLIENT_ID=key):
+                for path in ("/login", "/signup"):
+                    page = self.browser().get(path).text
+                    self.assertEqual('href="/login/google"' in page, offered)
+                if not offered:
+                    response = self.browser().get("/login/google")
+                    self.assertEqual(response.headers["Location"], "/login")
+
     def test_a_forged_state_is_rejected(self):
         with app.test_request_context():
             from lib import google

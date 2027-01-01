@@ -1,10 +1,12 @@
 {# The layout shared by the sign-in, sign-up, and password pages. #}
 {% macro google(text) %}
+{% if has_google %}
 <div class="divider">or</div>
 <a class="btn btn-secondary w-100" href="{{ url_for('login_google') }}">
   <i class="bi bi-google" aria-hidden="true"></i>
   <span>{{ text }}</span>
 </a>
+{% endif %}
 {% endmacro %}
 
 {% macro card(title, text="") %}

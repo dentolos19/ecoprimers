@@ -2,6 +2,8 @@
 
 `just start` runs the Worker, D1, R2, and the `Room` Durable Object on this machine and creates nothing in Cloudflare. It reads secrets from Infisical's `dev` environment. A local `.env` overrides the values it lists. Delete `.alchemy/` to start again with only the demo content from [`scripts/seed.sql`](../../scripts/seed.sql).
 
+Google sign-in is off here, because its Google Cloud project is in production. Sign in with a password instead.
+
 Restart `just start` after changing Python dependencies, or when an edit does not reload.
 
 ## Secrets

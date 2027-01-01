@@ -6,6 +6,11 @@ from flask import Flask
 auth: Any = None
 
 
+def is_enabled() -> bool:
+    """Google sign-in is off without its keys, as in local development."""
+    return bool(os.environ.get("GOOGLE_CLIENT_ID"))
+
+
 def init(app: Flask):
     from authlib.integrations.flask_client import OAuth
 
